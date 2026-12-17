@@ -1,0 +1,38 @@
+# Frontend MokiBox Web — jalan di VPS yang sama dengan backend.
+# aaPanel nginx (edge) proxy mokibox.my.id -> 127.0.0.1:3000.
+# Jalankan: docker compose up -d --build
+
+services:
+  web:
+    build: .
+    image: mokibox-web
+    container_name: mokibox-web
+    restart: unless-stopped
+    # Bind ke localhost saja — akses publik lewat aaPanel nginx.
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      # Host backend yang di-proxy oleh /api-proxy (server-side).
+      # Default kode: mokiboxapi.binery.my.id — override di sini kalau pindah.
+      - API_BACKEND_HOST=${API_BACKEND_HOST:-mokiboxapi.binery.my.id}
+      # Dev-only (IP langsung saat DNS bermasalah) — kosongkan di prod.
+      - DEV_API_IP=${DEV_API_IP:-}
+    build:
+      context: .
+      args:
+        # NEXT_PUBLIC_* di-bake saat build; kosong = pakai default kode
+        # (sudah benar untuk prod). Isi via file .env sejajar compose
+        # kalau suatu saat konfigurasi berubah.
+        - NEXT_PUBLIC_OIDC_ISSUER=${NEXT_PUBLIC_OIDC_ISSUER:-}
+        - NEXT_PUBLIC_OIDC_CLIENT_ID=${NEXT_PUBLIC_OIDC_CLIENT_ID:-}
+        - NEXT_PUBLIC_OIDC_REDIRECT_URI=${NEXT_PUBLIC_OIDC_REDIRECT_URI:-}
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

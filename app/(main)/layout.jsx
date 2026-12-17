@@ -3,14 +3,13 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/useAuthStore";
-import api from "@/lib/api";
 import Sidebar from "@/components/nav/Sidebar.jsx";
 import BottomNav from "@/components/nav/BottomNav.jsx";
 import ThemePicker from "@/components/common/ThemePicker.jsx";
 
 /**
  * Layout untuk halaman "main" (post-login).
- * - Auth gate: kalau belum login -> redirect ke /login.
+ * - Auth gate: validasi token Zitadel + session API; invalid -> /login.
  * - Desktop: render Sidebar + children.
  * - Mobile: render children fullscreen + BottomNav floating.
  * - Item nav yang belum ada halamannya tampilkan toast "coming soon".
@@ -19,16 +18,22 @@ export default function MainLayout({ children }) {
   const router = useRouter();
   const currentUserId = useAuthStore((s) => s.currentUserId);
   const hasHydrated = useAuthStore((s) => s.hasHydrated);
+  const loadSession = useAuthStore((s) => s.loadSession);
   const [toast, setToast] = useState(null);
+  const [checked, setChecked] = useState(false);
 
   useEffect(() => {
     if (!hasHydrated) return;
-    if (!currentUserId) {
-      router.replace("/login");
-      return;
-    }
-    api.setCurrentUserId(currentUserId);
-  }, [hasHydrated, currentUserId, router]);
+    let alive = true;
+    loadSession().then((ok) => {
+      if (!alive) return;
+      setChecked(true);
+      if (!ok) router.replace("/login");
+    });
+    return () => {
+      alive = false;
+    };
+  }, [hasHydrated, loadSession, router]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -36,7 +41,7 @@ export default function MainLayout({ children }) {
     return () => clearTimeout(t);
   }, [toast]);
 
-  if (!hasHydrated || !currentUserId) {
+  if (!hasHydrated || !checked || !currentUserId) {
     return (
       <div className="min-h-screen flex items-center justify-center text-moki-mute">
         <div className="animate-pulse text-sm">Mengarahkan…</div>
@@ -48,7 +53,9 @@ export default function MainLayout({ children }) {
     <div className="h-screen w-screen overflow-hidden bg-moki-bg flex">
       <Sidebar onDisabledClick={(label) => setToast(`${label} — segera hadir`)} />
 
-      <main className="relative flex-1 min-w-0 h-full overflow-hidden pb-14 md:pb-0">
+      <main className="relative flex-1 min-w-0 h-full overflow-hidden pb-[57px] md:pb-0">
+        {/* pb-[57px] = tinggi BottomNav (h-14 + border 1px). Sebelumnya pb-14
+            (56px) bikin progress bar video tumpuk 1px dengan border nav. */}
         {children}
       </main>
 

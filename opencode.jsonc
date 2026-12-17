@@ -1,0 +1,16 @@
+{
+  "providers": {
+    "TokenReply2": {
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.tokenreply.com/v1"
+      }
+    },
+    "MutionTech": {
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://mution.tech/v1"
+      }
+    }
+  }
+}

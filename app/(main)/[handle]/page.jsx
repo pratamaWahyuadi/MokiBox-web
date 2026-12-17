@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Share2, Play, Lock, Pencil, Video } from "lucide-react";
+import { ArrowLeft, Share2, Play, Lock, Pencil, Video, LogOut, Settings, MessageCircle } from "lucide-react";
 import api from "@/lib/api";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { parseHandle, profileHref } from "@/lib/paths.js";
@@ -10,6 +10,8 @@ import Avatar from "@/components/common/Avatar.jsx";
 import Button from "@/components/common/Button.jsx";
 import Spinner from "@/components/common/Spinner.jsx";
 import ErrorState from "@/components/common/ErrorState.jsx";
+import FollowListModal from "@/components/profile/FollowListModal.jsx";
+import EditProfileModal from "@/components/settings/EditProfileModal.jsx";
 import { ApiError } from "@/lib/apiError.js";
 
 /**
@@ -38,6 +40,9 @@ export default function ProfilePage({ params }) {
 
   const [editOpen, setEditOpen] = useState(false);
   const [shareToast, setShareToast] = useState(false);
+  // Modal Followers/Following.
+  const [followModal, setFollowModal] = useState(null); // "followers" | "following" | null
+  const logout = useAuthStore((s) => s.logout);
 
   const isOwner = Boolean(user && currentUserId && user.id === currentUserId);
 
@@ -46,7 +51,39 @@ export default function ProfilePage({ params }) {
     setProfileLoading(true);
     setProfileError(null);
     try {
-      const res = await api.getUserByIdOrUsername(handle);
+      // Shortcut owner: handle yang sama dengan username/id user yang
+      // sedang login langsung pakai id-nya — tidak lewat search (backend
+      // search tidak selalu mengindeks akun sendiri/akun baru).
+      const me = useAuthStore.getState()?.me;
+      const isSelfHandle =
+        me &&
+        (handle === me.username ||
+          handle === me.id ||
+          handle.toLowerCase() === String(me.username || "").toLowerCase());
+      if (isSelfHandle) {
+        const res = await api.getUserByIdOrUsername(me.id);
+        setUser(res?.data || null);
+        return;
+      }
+      let res;
+      try {
+        res = await api.getUserByIdOrUsername(handle);
+      } catch (err) {
+        // Fallback: handle datang sebagai username (mis. tautan
+        // lama /@alice). Backend GET /api/users/:id hanya menerima
+        // UUID — resolve dulu via GET /api/search, lalu refetch
+        // profil lengkap berdasarkan id.
+        const needle = handle.toLowerCase();
+        const found = (await api.searchUsers(handle)).data || [];
+        const match = found.find(
+          (u) =>
+            u.username?.toLowerCase() === needle ||
+            u.display_name?.toLowerCase() === needle ||
+            u.id === handle
+        );
+        if (!match) throw err;
+        res = await api.getUserByIdOrUsername(match.id);
+      }
       setUser(res?.data || null);
     } catch (err) {
       setProfileError(err);
@@ -111,7 +148,7 @@ export default function ProfilePage({ params }) {
 
   const switchTab = (next) => {
     const q = next === "liked" ? "?tab=liked" : "";
-    router.replace(`${profileHref(user.username)}${q}`);
+    router.replace(`${profileHref(user)}${q}`);
   };
 
   const handleToggleFollow = async () => {
@@ -142,7 +179,7 @@ export default function ProfilePage({ params }) {
     if (!user) return;
     const url =
       typeof window !== "undefined"
-        ? `${window.location.origin}${profileHref(user.username)}`
+        ? `${window.location.origin}${profileHref(user)}`
         : "";
     try {
       if (typeof navigator !== "undefined" && navigator.share) {
@@ -182,11 +219,15 @@ export default function ProfilePage({ params }) {
           </div>
           <button
             type="button"
-            onClick={handleShare}
+            onClick={isOwner ? () => router.push("/settings") : handleShare}
             className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-moki-surface"
-            aria-label="Bagikan profil"
+            aria-label={isOwner ? "Privasi dan Pengaturan" : "Bagikan profil"}
           >
-            <Share2 className="w-5 h-5" />
+            {isOwner ? (
+              <Settings className="w-5 h-5" />
+            ) : (
+              <Share2 className="w-5 h-5" />
+            )}
           </button>
         </div>
       </header>
@@ -201,24 +242,46 @@ export default function ProfilePage({ params }) {
         {user.bio ? <p className="mt-2 text-sm max-w-sm">{user.bio}</p> : null}
 
         <div className="mt-4 flex items-center gap-6 text-sm">
-          <Stat label="Following" value={user.following_count ?? 0} />
-          <Stat label="Followers" value={user.follower_count ?? 0} />
+          <Stat
+            label="Following"
+            value={user.following_count ?? 0}
+            onClick={() => setFollowModal("following")}
+          />
+          <Stat
+            label="Followers"
+            value={user.follower_count ?? 0}
+            onClick={() => setFollowModal("followers")}
+          />
           <Stat label="Likes" value={isOwner ? totalLikes : user.total_likes ?? 0} />
         </div>
 
-        <div className="mt-4 flex items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           {isOwner ? (
-            <Button variant="outline" onClick={() => setEditOpen(true)}>
-              <Pencil className="w-4 h-4" />
-              Edit profil
-            </Button>
+            <>
+              <Button variant="outline" onClick={() => setEditOpen(true)}>
+                <Pencil className="w-4 h-4" />
+                Edit profil
+              </Button>
+              <Button variant="outline" onClick={logout}>
+                <LogOut className="w-4 h-4" />
+                Keluar
+              </Button>
+            </>
           ) : (
-            <Button
-              variant={user.is_following ? "outline" : "primary"}
-              onClick={handleToggleFollow}
-            >
-              {user.is_following ? "Following" : "Follow"}
-            </Button>
+            <>
+              <Button
+                variant={user.is_following ? "outline" : "primary"}
+                onClick={handleToggleFollow}
+              >
+                {user.is_following ? "Following" : "Follow"}
+              </Button>
+              {user.is_following ? (
+                <Button variant="outline" onClick={() => router.push(`/chat/${encodeURIComponent(user.id)}`)}>
+                  <MessageCircle className="w-4 h-4" />
+                  Pesan
+                </Button>
+              ) : null}
+            </>
           )}
           <Button variant="outline" onClick={handleShare}>
             <Share2 className="w-4 h-4" />
@@ -247,38 +310,58 @@ export default function ProfilePage({ params }) {
           <div className="flex flex-col items-center justify-center py-16 text-moki-mute">
             <Video className="w-10 h-10 mb-3 opacity-60" />
             <p className="text-sm">
-              {tab === "liked" ? "Belum ada video yang disukai." : "Belum ada video."}
+              {tab === "liked" ? "Daftar video yang disukai segera hadir." : "Belum ada video."}
             </p>
           </div>
         ) : (
           <div className="grid grid-cols-3 md:grid-cols-4 gap-1">
-            {videos.map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                onClick={() => router.push(`${profileHref(user.username)}/video/${v.id}`)}
-                className="relative aspect-[3/4] bg-moki-surface overflow-hidden group"
-                aria-label={v.title || `Video ${v.id}`}
-              >
-                {v.thumbnail_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={v.thumbnail_url}
-                    alt={v.title || "thumbnail"}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-moki-mute">
-                    <Video className="w-6 h-6" />
-                  </div>
-                )}
-                <span className="absolute bottom-1 left-1 flex items-center gap-1 text-[11px] text-white font-semibold drop-shadow">
-                  <Play className="w-3 h-3 fill-white" />
-                  {formatCount(v.views_count)}
-                </span>
-              </button>
-            ))}
+            {videos.map((v) => {
+              // Video milik sendiri bisa status PROCESSING/FAILED (backend
+              // users/:id/videos untuk owner mengembalikan semua status).
+              // Tandai di grid & cegah dibuka di player (hls_playlist_url null
+              // -> "Gagal memuat video" yang membingungkan).
+              const notReady = v.status && v.status !== "READY";
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => {
+                    if (notReady) return;
+                    router.push(`${profileHref(user)}/video/${v.id}`);
+                  }}
+                  className="relative aspect-[3/4] bg-moki-surface overflow-hidden group"
+                  aria-label={
+                    notReady
+                      ? `${v.title || "Video"} (sedang diproses)`
+                      : v.title || `Video ${v.id}`
+                  }
+                >
+                  {v.thumbnail_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={v.thumbnail_url}
+                      alt={v.title || "thumbnail"}
+                      className={`w-full h-full object-cover group-hover:scale-105 transition-transform ${notReady ? "opacity-40" : ""}`}
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-moki-mute">
+                      <Video className="w-6 h-6" />
+                    </div>
+                  )}
+                  {notReady ? (
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-[10px] text-white font-semibold text-center px-1">
+                      {v.status === "FAILED" ? "Gagal diproses" : "Sedang diproses…"}
+                    </span>
+                  ) : (
+                    <span className="absolute bottom-1 left-1 flex items-center gap-1 text-[11px] text-white font-semibold drop-shadow">
+                      <Play className="w-3 h-3 fill-white" />
+                      {formatCount(v.views_count)}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         )}
 
@@ -312,6 +395,19 @@ export default function ProfilePage({ params }) {
           onSaved={(next) => setUser((u) => ({ ...u, ...next }))}
         />
       ) : null}
+
+      {followModal ? (
+        <FollowListModal
+          userId={user.id}
+          initialTab={followModal}
+          onClose={() => setFollowModal(null)}
+          onOpenProfile={(u) => {
+            setFollowModal(null);
+            router.push(profileHref(u));
+          }}
+        />
+      ) : null}
+
     </div>
   );
 
@@ -320,12 +416,23 @@ export default function ProfilePage({ params }) {
   }
 }
 
-function Stat({ label, value }) {
-  return (
-    <div className="text-center">
+function Stat({ label, value, onClick }) {
+  const inner = (
+    <>
       <div className="font-bold">{formatCount(value)}</div>
       <div className="text-xs text-moki-mute">{label}</div>
-    </div>
+    </>
+  );
+  if (!onClick) return <div className="text-center">{inner}</div>;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Lihat ${label.toLowerCase()}`}
+      className="text-center hover:opacity-75 transition"
+    >
+      {inner}
+    </button>
   );
 }
 
@@ -384,102 +491,6 @@ function NotFoundState({ onBack }) {
       >
         Kembali ke Beranda
       </button>
-    </div>
-  );
-}
-
-function EditProfileModal({ user, onClose, onSaved }) {
-  const [displayName, setDisplayName] = useState(user.display_name || "");
-  const [bio, setBio] = useState(user.bio || "");
-  const [isPrivate, setIsPrivate] = useState(Boolean(user.is_private));
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  const handleSave = async (e) => {
-    e.preventDefault();
-    if (saving) return;
-    setSaving(true);
-    setError(null);
-    const payload = {
-      display_name: displayName.trim(),
-      bio: bio.trim(),
-      is_private: isPrivate,
-    };
-    try {
-      const res = await api.updateMe(payload);
-      onSaved(res?.data || payload);
-      onClose();
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? `[${err.code}] ${err.message}` : "Gagal menyimpan."
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Edit profil"
-    >
-      <form
-        onSubmit={handleSave}
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm bg-moki-surface border border-moki-line rounded-2xl p-5 shadow-xl"
-      >
-        <h2 className="text-base font-bold mb-4">Edit profil</h2>
-
-        <label className="block text-xs text-moki-mute mb-1">Nama tampilan</label>
-        <input
-          type="text"
-          value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
-          maxLength={50}
-          className="w-full bg-moki-bg border border-moki-line rounded-lg px-3 py-2 text-sm text-moki-text focus:outline-none focus:border-moki-accent"
-        />
-
-        <label className="block text-xs text-moki-mute mt-3 mb-1">Bio</label>
-        <textarea
-          value={bio}
-          onChange={(e) => setBio(e.target.value)}
-          maxLength={500}
-          rows={3}
-          className="w-full bg-moki-bg border border-moki-line rounded-lg px-3 py-2 text-sm text-moki-text focus:outline-none focus:border-moki-accent resize-none"
-        />
-
-        <label className="mt-3 flex items-center gap-2 text-sm cursor-pointer">
-          <input
-            type="checkbox"
-            checked={isPrivate}
-            onChange={(e) => setIsPrivate(e.target.checked)}
-            className="accent-moki-accent"
-          />
-          Akun private
-        </label>
-
-        {error ? <p className="mt-3 text-xs text-moki-accent">{error}</p> : null}
-
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="ghost" type="button" onClick={onClose}>
-            Batal
-          </Button>
-          <Button type="submit" loading={saving}>
-            Simpan
-          </Button>
-        </div>
-      </form>
     </div>
   );
 }

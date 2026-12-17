@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { Home, Compass, Plus, MessageCircle, User, LogOut } from "lucide-react";
+import { Home, Compass, Plus, MessageCircle, User, LogOut, Radio, Settings } from "lucide-react";
 import { useAuthStore } from "@/stores/useAuthStore";
-import api from "@/lib/api";
 import { profileHref } from "@/lib/paths.js";
 import Logo from "@/components/common/Logo.jsx";
 import Avatar from "@/components/common/Avatar.jsx";
@@ -17,36 +15,24 @@ import ThemeToggle from "@/components/common/ThemeToggle.jsx";
 const ITEMS = [
   { key: "home", label: "Beranda", icon: Home, href: "/home", enabled: true },
   { key: "discover", label: "Temukan", icon: Compass, href: "/discover", enabled: true },
+  // Live hanya di sidebar desktop — BottomNav mobile tetap 5 item (aturan maks).
+  { key: "live", label: "Live", icon: Radio, href: "/live", enabled: true },
   { key: "upload", label: "Upload", icon: Plus, href: "/upload", enabled: true },
   { key: "chat", label: "Chat", icon: MessageCircle, href: "/chat", enabled: true },
   { key: "profile", label: "Profil", icon: User, href: "/profile", enabled: true },
+  { key: "settings", label: "Pengaturan", icon: Settings, href: "/settings", enabled: true },
 ];
 
 export default function Sidebar({ onDisabledClick }) {
   const router = useRouter();
   const pathname = usePathname() || "";
+  const me = useAuthStore((s) => s.me);
   const currentUserId = useAuthStore((s) => s.currentUserId);
   const logout = useAuthStore((s) => s.logout);
-  const [profilePath, setProfilePath] = useState(null);
-
-  useEffect(() => {
-    if (!currentUserId) return;
-    let alive = true;
-    api
-      .getMe()
-      .then((res) => {
-        if (alive && res?.data?.username) setProfilePath(profileHref(res.data.username));
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [currentUserId]);
+  const profilePath = me ? profileHref(me) : null;
 
   const handleLogout = () => {
     logout();
-    api.setCurrentUserId(null);
-    router.replace("/login");
   };
 
   return (
@@ -101,10 +87,12 @@ export default function Sidebar({ onDisabledClick }) {
 
       <div className="mt-auto border-t border-moki-line pt-3">
         <div className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-moki-surface">
-          <Avatar size={36} alt={currentUserId || "User"} />
+          <Avatar size={36} src={me?.avatar_url} alt={me?.display_name || "User"} />
           <div className="min-w-0 flex-1">
             <div className="text-xs text-moki-mute">Signed in sebagai</div>
-            <div className="text-sm font-semibold truncate">{currentUserId}</div>
+            <div className="text-sm font-semibold truncate">
+              {me?.display_name || me?.username || currentUserId}
+            </div>
           </div>
           <button
             type="button"

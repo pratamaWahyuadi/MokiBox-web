@@ -23,14 +23,14 @@ export default function VideoActions({ video, onToggleLike, onOpenComments }) {
 
   const goProfile = (e) => {
     e?.stopPropagation?.();
-    router.push(profileHref(video.user.username));
+    router.push(profileHref(video.user));
   };
 
   const handleShare = async (e) => {
     e?.stopPropagation?.();
     const shareUrl =
       typeof window !== "undefined"
-        ? `${window.location.origin}${profileHref(video.user.username)}/video/${video.id}`
+        ? `${window.location.origin}${profileHref(video.user)}/video/${video.id}`
         : "";
     try {
       if (typeof navigator !== "undefined" && navigator.share) {

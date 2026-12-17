@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX, Loader2, Play } from "lucide-react";
 import { usePlayerStore } from "@/stores/usePlayerStore";
+import { sameOriginMediaUrl } from "@/lib/api.js";
 
 /**
- * @typedef {import("@/mocks/videos.js").VideoObject} VideoObject
+ * VideoObject — shape data video sesuai api_contracts.md
+ * (id, status, hls_playlist_url, thumbnail_url, dll).
  *
  * VideoPlayer — HTML5 + hls.js (Safari native fallback).
  * - Autoplay hanya saat isActive === true (di-trigger oleh Feed via IntersectionObserver).
@@ -40,48 +42,74 @@ export default function VideoPlayer({
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState(null);
 
-  const src = video?.hls_playlist_url || null;
+  const src = sameOriginMediaUrl(video?.hls_playlist_url);
   const poster = video?.thumbnail_url || null;
 
   // attach HLS source (client only)
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
     const el = videoRef.current;
-    if (!el || !src) return undefined;
+    // Hanya muat HLS untuk video yang sedang aktif. Sebelumnya semua video di
+    // feed memuat playlist sekaligus -> backend membalas 429 (rate limit).
+    if (!el || !src || !isActive) return undefined;
 
+    // `cancelled` mencegah import("hls.js") async yang basi (mis. effect pertama
+    // di React StrictMode dev, yang dijalankan 2x) membuat instance Hls kedua
+    // pada <video> yang sama.
+    let cancelled = false;
     let hls;
-    const isSafari = el.canPlayType("application/vnd.apple.mpegurl");
-    if (isSafari) {
-      el.src = src;
-    } else {
-      import("hls.js").then(({ default: Hls }) => {
-        if (!Hls.isSupported()) {
-          el.src = src;
-          return;
-        }
+    setError(null);
+    // PENTING: JANGAN pilih jalur native berdasarkan canPlayType — Chromium
+    // desktop mengembalikan "maybe" untuk application/vnd.apple.mpegurl padahal
+    // tidak bisa memutar HLS mentah (DEMUXER_ERROR -> buffering selamanya).
+    // Urutan yang benar: hls.isSupported() (MSE) dulu, native hanya fallback.
+    import("hls.js").then(({ default: Hls }) => {
+      if (cancelled) return;
+      if (Hls.isSupported()) {
         hls = new Hls({ enableWorker: true });
         hls.loadSource(src);
         hls.attachMedia(el);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          const p = el.play();
+          if (p && typeof p.catch === "function") p.catch(() => {});
+        });
         hls.on(Hls.Events.ERROR, (_evt, data) => {
+          // Log detail asli supaya mudah debug (status code, URL yang gagal).
+          console.warn("[hls]", data?.type, data?.details, data?.response?.code, data?.url);
           if (data?.fatal) {
             setError("Gagal memuat video.");
           }
         });
         hlsRef.current = hls;
-      });
-    }
+      } else {
+        // Fallback benar-benar native (iOS Safari lama, dst).
+        el.src = src;
+      }
+    });
 
     return () => {
-      if (hlsRef.current) {
+      cancelled = true;
+      if (hls) {
         try {
-          hlsRef.current.destroy();
+          hls.destroy();
         } catch (e) {
           // ignore
         }
-        hlsRef.current = null;
       }
+      // Bersihkan sisa media element: kalau cleanup dipicu oleh perubahan
+      // isActive (video jadi non-aktif saat scroll), <video> bisa menyimpan
+      // audio pipeline yang masih berbunyi -> suara "double" dengan video
+      // aktif berikutnya. pause + removeAttribute src + load() memutuskannya.
+      try {
+        el.pause();
+        el.removeAttribute("src");
+        el.load();
+      } catch (e) {
+        // ignore
+      }
+      hlsRef.current = null;
     };
-  }, [src]);
+  }, [src, isActive]);
 
   // sync muted state
   useEffect(() => {

@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Play, Compass } from "lucide-react";
+import { Play, Compass, Radio } from "lucide-react";
 import api from "@/lib/api";
 import { profileHref, videoHref } from "@/lib/paths.js";
 import Avatar from "@/components/common/Avatar.jsx";
@@ -76,6 +76,9 @@ function DiscoverInner() {
       </div>
 
       <div className="max-w-2xl mx-auto px-4 pb-20">
+        {/* Strip "Live sekarang" — di atas hasil, gagal/kosong -> sembunyi. */}
+        <LiveStrip />
+
         {!q ? (
           <div className="pt-8">
             <h2 className="text-sm font-semibold text-moki-mute mb-3 flex items-center gap-2">
@@ -114,13 +117,13 @@ function DiscoverInner() {
                     users={users || []}
                     q={q}
                     currentUserId={currentUserId}
-                    onOpen={(u) => router.push(profileHref(u.username))}
+                    onOpen={(u) => router.push(profileHref(u))}
                   />
                 ) : (
                   <VideoResults
                     videos={videos || []}
                     q={q}
-                    onOpen={(v) => router.push(videoHref(v.user.username, v.id))}
+                    onOpen={(v) => router.push(videoHref(v.user, v.id))}
                   />
                 )}
               </>
@@ -144,6 +147,75 @@ export default function DiscoverPage() {
       <DiscoverInner />
     </Suspense>
   );
+}
+
+/**
+ * Strip "Live sekarang" — diambil SEKALI saat mount (limit 10), tampil hanya
+ * kalau ada stream yang benar-benar live. Gagal fetch / kosong -> strip
+ * disembunyikan seluruhnya, pencarian di bawah tidak terganggu.
+ */
+function LiveStrip() {
+  const router = useRouter();
+  const [streams, setStreams] = useState([]);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .listLiveStreams({ limit: 10 })
+      .then((res) => {
+        if (!alive) return;
+        const list = extractStreams(res)
+          .filter((s) => s?.is_live && s?.status !== "ended")
+          .slice(0, 10);
+        setStreams(list);
+      })
+      .catch(() => {
+        // gagal -> strip tetap kosong (tersembunyi), tanpa error state
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (!streams.length) return null;
+
+  return (
+    <div className="pt-4">
+      <h2 className="text-sm font-semibold text-moki-mute mb-3 flex items-center gap-2">
+        <Radio className="w-4 h-4" /> Live sekarang
+      </h2>
+      <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
+        {streams.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => router.push(`/live/${s.id}`)}
+            className="shrink-0 w-28 flex flex-col items-center gap-1.5 px-1 py-2 rounded-xl hover:bg-moki-surface/60 transition text-center"
+          >
+            <span className="relative">
+              <Avatar src={null} alt={s.display_name || s.username || "Host"} size={48} />
+              <span
+                className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-red-500 border-2 border-moki-bg"
+                aria-hidden="true"
+              />
+            </span>
+            <span className="inline-flex items-center gap-1 bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
+              LIVE
+            </span>
+            <span className="w-full text-[11px] text-moki-text line-clamp-2">
+              {s.title || "Live tanpa judul"}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Normalisasi balasan list stream — bisa {data:{streams:[...]}} atau {streams:[...]}. */
+function extractStreams(res) {
+  const d = res?.data ?? res ?? {};
+  return Array.isArray(d?.streams) ? d.streams : Array.isArray(d) ? d : [];
 }
 
 function TabBtn({ active, onClick, label }) {

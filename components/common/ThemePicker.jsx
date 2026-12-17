@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { Sun, Moon, Monitor } from "lucide-react";
 import { useThemeStore } from "@/stores/useThemeStore";
+import { useT } from "@/hooks/useT";
 
 const CHOSEN_KEY = "mokibox.theme.chosen";
 
 const OPTIONS = [
-  { value: "warm", label: "Terang", description: "Tampilan cream klasik", Icon: Sun },
-  { value: "mellow", label: "Gelap", description: "Tampilan mellow gelap", Icon: Moon },
-  { value: "system", label: "Ikuti Sistem", description: "Otomatis ikut perangkat", Icon: Monitor },
+  { value: "warm", labelKey: "theme.warm", descriptionKey: "theme.warmDesc", Icon: Sun },
+  { value: "mellow", labelKey: "theme.mellow", descriptionKey: "theme.mellowDesc", Icon: Moon },
+  { value: "system", labelKey: "theme.system", descriptionKey: "theme.systemDesc", Icon: Monitor },
 ];
 
 /**
@@ -18,6 +19,7 @@ const OPTIONS = [
  * Flag disimpan ke localStorage terpisah supaya reset tema tidak reset flag.
  */
 export default function ThemePicker() {
+  const t = useT();
   const setTheme = useThemeStore((s) => s.setTheme);
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -57,7 +59,7 @@ export default function ThemePicker() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Pilih tema"
+      aria-label={t("theme.pickerAria")}
       className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
       onClick={() => finalize("system")}
     >
@@ -66,14 +68,14 @@ export default function ThemePicker() {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="text-center mb-4">
-          <h2 className="font-brand font-black text-xl">Pilih Tema</h2>
+          <h2 className="font-brand font-black text-xl">{t("theme.pickerTitle")}</h2>
           <p className="text-sm text-moki-mute mt-1">
-            Tentukan tampilan MokiBox. Bisa diganti nanti dari menu.
+            {t("theme.pickerDesc")}
           </p>
         </div>
 
         <ul className="flex flex-col gap-2">
-          {OPTIONS.map(({ value, label, description, Icon }) => (
+          {OPTIONS.map(({ value, labelKey, descriptionKey, Icon }) => (
             <li key={value}>
               <button
                 type="button"
@@ -84,8 +86,8 @@ export default function ThemePicker() {
                   <Icon className="w-5 h-5" />
                 </span>
                 <span className="flex-1 text-left">
-                  <span className="block text-sm font-semibold">{label}</span>
-                  <span className="block text-xs text-moki-mute">{description}</span>
+                  <span className="block text-sm font-semibold">{t(labelKey)}</span>
+                  <span className="block text-xs text-moki-mute">{t(descriptionKey)}</span>
                 </span>
               </button>
             </li>
@@ -93,7 +95,7 @@ export default function ThemePicker() {
         </ul>
 
         <p className="text-[11px] text-moki-mute text-center mt-4">
-          Esc atau klik luar untuk lewati (default: Ikuti Sistem).
+          {t("theme.pickerSkip")}
         </p>
       </div>
     </div>

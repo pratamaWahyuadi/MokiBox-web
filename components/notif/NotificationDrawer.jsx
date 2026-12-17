@@ -87,10 +87,13 @@ export default function NotificationDrawer({ open, onClose, onChanged }) {
   const openNotification = (n) => {
     onClose();
     const username = n.payload?.username;
+    // actor_id (UUID) — backend GET /api/users/:id only accepts
+    // UUIDs, so build the profile link from the actor id.
+    const actor = { id: n.actor_id, username };
     if ((n.type === "like" || n.type === "comment") && n.payload?.video_id && username) {
-      router.push(videoHref(username, n.payload.video_id));
+      router.push(videoHref(actor, n.payload.video_id));
     } else if (username) {
-      router.push(profileHref(username));
+      router.push(profileHref(actor));
     }
   };
 

@@ -3,27 +3,27 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/useAuthStore";
-import api from "@/lib/api";
 
 /**
- /entry redirector:
- - kalau belum ada currentUserId di store -> /login
- - kalau sudah -> sinkronkan ke api adapter dan ke /home (placeholder Fase 2)
+ * /entry redirector:
+ * - kalau ada token Zitadel valid -> validasi session ke API -> /home
+ * - kalau tidak -> /login
  */
 export default function HomeEntry() {
   const router = useRouter();
-  const currentUserId = useAuthStore((s) => s.currentUserId);
   const hasHydrated = useAuthStore((s) => s.hasHydrated);
+  const loadSession = useAuthStore((s) => s.loadSession);
 
   useEffect(() => {
-    if (!hasHydrated) return;
-    if (currentUserId) {
-      api.setCurrentUserId(currentUserId);
-      router.replace("/home");
-    } else {
-      router.replace("/login");
-    }
-  }, [hasHydrated, currentUserId, router]);
+    if (!hasHydrated) return undefined;
+    let alive = true;
+    loadSession().then((ok) => {
+      if (alive) router.replace(ok ? "/home" : "/login");
+    });
+    return () => {
+      alive = false;
+    };
+  }, [hasHydrated, loadSession, router]);
 
   return (
     <div className="min-h-screen flex items-center justify-center text-moki-mute">

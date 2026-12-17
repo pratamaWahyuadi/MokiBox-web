@@ -55,7 +55,11 @@ export default function UploadPage() {
         if (!alive) return;
         videoIdRef.current = intent?.data?.video_id;
         if (!videoIdRef.current) throw new Error("Tidak dapat video_id");
-        await new Promise((r) => setTimeout(r, 400));
+
+        if (file) {
+          const up = await api.putPresigned(intent.data.upload_url, file);
+          if (!up.ok) throw new Error(`Upload ke storage gagal (${up.status})`);
+        }
         if (!alive) return;
         setPhase("processing");
         await api.confirmUpload({ video_id: videoIdRef.current, r2_key: intent.data.r2_key });
@@ -75,11 +79,11 @@ export default function UploadPage() {
           } catch (err) {
             /* retry poll */
           }
-        }, 1000);
+        }, 2000);
       } catch (err) {
         if (!alive) return;
         setFatal(
-          err instanceof ApiError ? `[${err.code}] ${err.message}` : "Gagal mengupload video."
+          err instanceof ApiError ? `[${err.code}] ${err.message}` : err?.message || "Gagal mengupload video."
         );
       }
     })();
@@ -93,7 +97,7 @@ export default function UploadPage() {
   const redirectToVideo = async (videoId) => {
     try {
       const me = await api.getMe();
-      router.replace(`${profileHref(me?.data?.username || "")}/video/${videoId}`);
+      router.replace(`${profileHref(me?.data)}/video/${videoId}`);
     } catch (err) {
       router.replace("/home");
     }
@@ -298,7 +302,9 @@ export default function UploadPage() {
                 <p className="mt-4 text-sm font-semibold">
                   {phase === "uploading" ? "Mengupload…" : "Memproses…"}
                 </p>
-                <p className="text-xs text-moki-mute mt-1">Simulasi transcode mock (beberapa detik)</p>
+                <p className="text-xs text-moki-mute mt-1">
+                  {phase === "uploading" ? "Mengirim file ke storage…" : "Worker sedang transcoding (HLS)…"}
+                </p>
               </>
             )}
           </div>

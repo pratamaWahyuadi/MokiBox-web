@@ -1,6 +1,7 @@
 import "./globals.css";
 import ThemeScript from "@/components/common/ThemeScript.jsx";
 import ThemeApplier from "@/components/common/ThemeApplier.jsx";
+import LocaleApplier from "@/components/common/LocaleApplier.jsx";
 
 export const metadata = {
   title: "MokiBox — Short Video",
@@ -36,6 +37,7 @@ export default function RootLayout({ children }) {
       </head>
       <body className="bg-moki-bg text-moki-text antialiased min-h-screen">
         <ThemeApplier />
+        <LocaleApplier />
         {children}
       </body>
     </html>

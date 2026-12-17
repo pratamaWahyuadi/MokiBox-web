@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.github
+.env*
+*.md
+docs
+mocks
+lib/mocks
+mokibox-database
+npm-debug.log*
