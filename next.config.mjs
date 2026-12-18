@@ -26,21 +26,6 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
-  webpack: (config, { isServer }) => {
-    // @matrix-org/olm adalah build Emscripten yang menyertakan cabang Node
-    // (`require("fs")` / `require("path")`) di dalam bundle yang sama.
-    // Untuk bundle browser, ganti modul Node tersebut dengan stub kosong;
-    // cabang itu tidak pernah dieksekusi di browser.
-    if (!isServer) {
-      config.resolve.fallback = {
-        ...config.resolve.fallback,
-        fs: false,
-        path: false,
-        crypto: false,
-      };
-    }
-    return config;
-  },
 };
 
 export default nextConfig;
