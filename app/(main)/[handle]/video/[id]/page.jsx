@@ -10,6 +10,7 @@ import VideoPlayer from "@/components/feed/VideoPlayer.jsx";
 import VideoActions from "@/components/feed/VideoActions.jsx";
 import CommentDrawer from "@/components/feed/CommentDrawer.jsx";
 import CommentSection from "@/components/feed/CommentSection.jsx";
+import HashtagText from "@/components/common/HashtagText.jsx";
 import Avatar from "@/components/common/Avatar.jsx";
 import Button from "@/components/common/Button.jsx";
 import ErrorState from "@/components/common/ErrorState.jsx";
@@ -477,7 +478,7 @@ export default function VideoDetailPage({ params }) {
                 {video.title ? <p className="text-sm mt-2">{video.title}</p> : null}
                 {video.description ? (
                   <p className="text-xs text-moki-mute mt-1 whitespace-pre-wrap">
-                    {video.description}
+                    <HashtagText text={video.description} linkClassName="font-semibold text-moki-accent hover:underline" />
                   </p>
                 ) : null}
                 <div className="mt-2 flex items-center gap-2 text-xs text-moki-mute">

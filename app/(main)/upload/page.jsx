@@ -6,6 +6,7 @@ import { ArrowLeft, Upload, Loader2, X } from "lucide-react";
 import api from "@/lib/api";
 import { profileHref } from "@/lib/paths.js";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { useT } from "@/hooks/useT";
 import Button from "@/components/common/Button.jsx";
 import { ApiError } from "@/lib/apiError.js";
 
@@ -19,6 +20,7 @@ const MIN_BYTES = 1024;
  */
 export default function UploadPage() {
   const router = useRouter();
+  const t = useT();
   const currentUserId = useAuthStore((s) => s.currentUserId);
 
   const [step, setStep] = useState(1);
@@ -266,7 +268,13 @@ export default function UploadPage() {
               onChange={(e) => setDescription(e.target.value)}
               maxLength={1000}
               rows={4}
+              placeholder="#fyp #mokibox"
               className="w-full bg-moki-surface border border-moki-line rounded-lg px-3 py-2 text-sm text-moki-text focus:outline-none focus:border-moki-accent resize-none"
+            />
+            <p className="mt-1 text-xs text-moki-mute">{t("hashtag.uploadHint")}</p>
+            <HashtagSuggest
+              value={description}
+              onPick={(name) => setDescription((d) => completeHashtag(d, name))}
             />
 
             <p className="mt-4 text-xs text-moki-mute">
@@ -310,6 +318,50 @@ export default function UploadPage() {
           </div>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/** Ganti hashtag yang sedang diketik di ujung teks dengan pilihan autocomplete. */
+function completeHashtag(text, name) {
+  return text.replace(/#[\p{L}\p{N}_]*$/u, `#${name} `);
+}
+
+/** Autocomplete ringan: saring saran dari GET /api/hashtags/search untuk hashtag di ujung teks. */
+function HashtagSuggest({ value, onPick }) {
+  const [items, setItems] = useState([]);
+  const m = /(?:^|[^\p{L}\p{N}_])#([\p{L}\p{N}_]{1,100})$/u.exec(value || "");
+  const prefix = m ? m[1].toLowerCase() : "";
+  useEffect(() => {
+    if (!prefix) {
+      setItems([]);
+      return undefined;
+    }
+    let alive = true;
+    const id = setTimeout(() => {
+      api
+        .searchHashtags(prefix, { limit: 6 })
+        .then((res) => alive && setItems(res?.data || []))
+        .catch(() => alive && setItems([]));
+    }, 250);
+    return () => {
+      alive = false;
+      clearTimeout(id);
+    };
+  }, [prefix]);
+  if (!prefix || !items.length) return null;
+  return (
+    <div className="mt-2 flex flex-wrap gap-2">
+      {items.map((h) => (
+        <button
+          key={h.name}
+          type="button"
+          onClick={() => onPick(h.name)}
+          className="px-3 py-1 rounded-full border border-moki-line bg-moki-surface text-xs hover:bg-moki-bg"
+        >
+          #{h.name}
+        </button>
+      ))}
     </div>
   );
 }

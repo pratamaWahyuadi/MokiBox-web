@@ -17,7 +17,7 @@ export default function ChatPage() {
   const me = useAuthStore((s) => s.me);
   const currentUserId = useAuthStore((s) => s.currentUserId);
   const unread = useUnreadNotifications();
-  const { conversations, busy, syncError, storageWarning, retry } = useDmSync(currentUserId);
+  const { conversations, requests, busy, syncError, storageWarning, retry, acceptRequest, declineRequest } = useDmSync(currentUserId);
   const [notifOpen, setNotifOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -66,7 +66,7 @@ export default function ChatPage() {
       <header className="sticky top-0 z-10 bg-moki-bg/95 backdrop-blur border-b border-moki-line px-4 py-3 flex items-center justify-between">
         <h1 className="text-base font-bold flex items-center gap-2">
           <MessageCircle className="w-5 h-5" /> Chat
-          <span className="text-[10px] font-medium text-moki-mute inline-flex items-center gap-1"><ShieldCheck className="w-3 h-3" /> terenkripsi</span>
+          
         </h1>
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => setSearchOpen((v) => !v)} className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-moki-surface" aria-label="Cari pengguna untuk chat">
@@ -89,18 +89,33 @@ export default function ChatPage() {
                 <ul>{results.map((user) => <li key={user.id}><button type="button" onClick={() => startConversation(user)} className="w-full flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-moki-surface text-left"><Avatar src={user.avatar_url} alt={user.display_name || user.username} size={38} /><span className="min-w-0"><span className="block text-sm font-semibold truncate">{user.display_name || user.username}</span><span className="block text-xs text-moki-mute truncate">@{user.username}</span></span></button></li>)}</ul>
               ) : <p className="text-xs text-moki-mute py-2">Tidak ada pengguna ditemukan.</p>}
             </div>
-          ) : <p className="text-[11px] text-moki-mute mt-2">Masukkan minimal 2 karakter. Chat hanya tersedia untuk mutual follow.</p>}
+          ) : <p className="text-[11px] text-moki-mute mt-2">Masukkan minimal 2 karakter.</p>}
         </section>
       ) : null}
 
       <div className="max-w-2xl mx-auto">
+        {requests.length > 0 ? (
+          <section aria-label="Permintaan pesan" className="border-b border-moki-line">
+            <h2 className="px-4 pt-3 pb-1 text-xs font-semibold text-moki-mute">Permintaan pesan ({requests.length})</h2>
+            <ul>
+              {requests.map((r) => (
+                <li key={r.room_id} className="flex items-center gap-3 px-4 py-2">
+                  <Avatar src={r.user.avatar_url} alt={r.user.display_name} size={40} />
+                  <span className="flex-1 min-w-0"><span className="block text-sm font-semibold truncate">{r.user.display_name}</span><span className="block text-xs text-moki-mute truncate">@{r.user.username} ingin mengirim pesan</span></span>
+                  <button type="button" onClick={() => acceptRequest(r.room_id).catch(() => {})} className="rounded-full bg-moki-accent text-moki-bg px-3 py-1 text-xs font-semibold">Terima</button>
+                  <button type="button" onClick={() => declineRequest(r.room_id).catch(() => {})} className="rounded-full border border-moki-line px-3 py-1 text-xs">Tolak</button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         {busy && items.length === 0 && !syncError ? <div className="flex justify-center py-16"><Spinner size={24} /></div> : syncError && items.length === 0 ? (
           <div className="px-4 py-8"><ErrorState error={syncError} onRetry={retry} title="Gagal menyiapkan Chat" /></div>
-        ) : items.length === 0 ? (
+        ) : items.length === 0 && requests.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 px-6 text-moki-mute text-center">
             <MessageCircle className="w-10 h-10 mb-3 opacity-60" />
             <p className="text-sm font-semibold text-moki-text">Belum ada percakapan</p>
-            <p className="text-xs mt-1">Cari pengguna yang saling mengikuti untuk memulai chat terenkripsi.</p>
+            <p className="text-xs mt-1">Cari pengguna mana pun untuk memulai chat. Penerima akan diminta menyetujui pesanmu.</p>
             <button type="button" onClick={() => setSearchOpen(true)} className="mt-4 inline-flex items-center gap-2 rounded-full bg-moki-accent text-moki-bg px-4 py-2 text-sm font-semibold"><Plus className="w-4 h-4" /> Chat baru</button>
           </div>
         ) : (
@@ -123,7 +138,7 @@ export default function ChatPage() {
 
       {storageWarning ? <div role="status" className="mx-4 mb-2 rounded-lg border border-moki-line bg-moki-surface/70 px-3 py-2 text-[11px] text-amber-600">{storageWarning}</div> : null}
       {syncError && items.length > 0 ? <div className="px-4 py-2 text-center"><button type="button" onClick={retry} className="text-xs text-moki-accent underline">Sinkronisasi bermasalah — coba lagi</button></div> : null}
-      {me ? <p className="text-center text-[10px] text-moki-mute py-3">Pesan E2EE disimpan di perangkat ini; relay hanya menahan pesan sampai diterima (maks. 7 hari).</p> : null}
+      {me ? <p className="text-center text-[10px] text-moki-mute py-3">Chat MokiBox (teks saja).</p> : null}
       <NotificationDrawer open={notifOpen} onClose={() => setNotifOpen(false)} onChanged={retry} />
     </div>
   );

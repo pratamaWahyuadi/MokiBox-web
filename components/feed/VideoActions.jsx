@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Heart, MessageCircle, Bookmark, Share2, Music2, Plus } from "lucide-react";
 import Avatar from "@/components/common/Avatar.jsx";
 import { profileHref } from "@/lib/paths.js";
+import HashtagText from "@/components/common/HashtagText.jsx";
 
 /**
  * Action overlay ala TikTok — avatar+follow, like, komentar, bookmark, share
@@ -114,7 +115,7 @@ export default function VideoActions({ video, onToggleLike, onOpenComments }) {
         ) : null}
         {video.description ? (
           <p className="text-xs mt-1 text-white/80 line-clamp-2 pointer-events-auto">
-            {video.description}
+            <HashtagText text={video.description} linkClassName="font-semibold text-white hover:underline" />
           </p>
         ) : null}
         <div className="mt-3 flex items-center gap-2 text-xs text-white/80 pointer-events-auto">

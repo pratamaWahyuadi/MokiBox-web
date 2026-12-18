@@ -275,12 +275,10 @@ export default function ProfilePage({ params }) {
               >
                 {user.is_following ? "Following" : "Follow"}
               </Button>
-              {user.is_following ? (
-                <Button variant="outline" onClick={() => router.push(`/chat/${encodeURIComponent(user.id)}`)}>
-                  <MessageCircle className="w-4 h-4" />
-                  Pesan
-                </Button>
-              ) : null}
+              <Button variant="outline" onClick={() => router.push(`/chat/${encodeURIComponent(user.id)}`)}>
+                <MessageCircle className="w-4 h-4" />
+                Pesan
+              </Button>
             </>
           )}
           <Button variant="outline" onClick={handleShare}>

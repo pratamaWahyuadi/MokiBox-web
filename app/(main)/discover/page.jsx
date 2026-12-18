@@ -4,7 +4,9 @@ import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Play, Compass, Radio } from "lucide-react";
+import Link from "next/link";
 import api from "@/lib/api";
+import { hashtagHref } from "@/lib/hashtags.js";
 import { profileHref, videoHref } from "@/lib/paths.js";
 import Avatar from "@/components/common/Avatar.jsx";
 import Button from "@/components/common/Button.jsx";
@@ -30,6 +32,18 @@ function DiscoverInner() {
   const [videos, setVideos] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [trendingTags, setTrendingTags] = useState([]);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .getTrendingHashtags({ limit: 12 })
+      .then((res) => alive && setTrendingTags(res?.data || []))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const runSearch = useCallback(
     async (query) => {
@@ -84,6 +98,19 @@ function DiscoverInner() {
             <h2 className="text-sm font-semibold text-moki-mute mb-3 flex items-center gap-2">
               <Compass className="w-4 h-4" /> Trending
             </h2>
+            {trendingTags.length ? (
+              <div className="flex flex-wrap gap-2 mb-4">
+                {trendingTags.map((h) => (
+                  <Link
+                    key={h.name}
+                    href={hashtagHref(h.name)}
+                    className="px-4 py-2 rounded-full border border-moki-line bg-moki-surface text-sm text-moki-text hover:bg-moki-bg transition"
+                  >
+                    #{h.name}
+                  </Link>
+                ))}
+              </div>
+            ) : null}
             <div className="flex flex-wrap gap-2">
               {TRENDING.map((tag) => (
                 <button

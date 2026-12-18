@@ -38,7 +38,8 @@ export default function FollowListModal({ userId, initialTab = "followers", onCl
         const fn = tab === "followers" ? api.getFollowers : api.getFollowing;
         const res = await fn(userId, { cursor: reset ? null : cursor, limit: 30 });
         if (reqRef.current !== reqId) return;
-        const next = res?.data || [];
+        // Backend mengembalikan [{ user: UserSummary, created_at }]; ratakan ke user.
+        const next = (res?.data || []).map((it) => it?.user || it).filter((u) => u && u.id);
         setItems((prev) => (reset ? next : [...prev, ...next]));
         const nextCursor = res?.pagination?.next_cursor ?? null;
         setCursor(nextCursor);
