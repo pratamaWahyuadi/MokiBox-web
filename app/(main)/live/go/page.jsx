@@ -25,6 +25,7 @@ export default function GoLivePage() {
   const [createError, setCreateError] = useState(null);
 
   const [sessionId, setSessionId] = useState(null);
+  const [streamPath, setStreamPath] = useState("");
   const [rtmpUrl, setRtmpUrl] = useState("");
   const [publishToken, setPublishToken] = useState("");
   const [isLive, setIsLive] = useState(false);
@@ -76,6 +77,7 @@ export default function GoLivePage() {
       const res = await api.createLiveStream(title.trim() || undefined);
       const d = res?.data || res || {};
       setSessionId(d?.stream?.id || d?.stream?.stream_id || null);
+      setStreamPath(d?.stream?.path || "");
       setRtmpUrl(d?.rtmp_url || "");
       setPublishToken(d?.publish_token || "");
       setStep(2);
@@ -202,6 +204,7 @@ export default function GoLivePage() {
                 Live langsung dari kamera HP/laptop — tanpa aplikasi tambahan.
               </p>
               <BrowserBroadcaster
+                streamPath={streamPath}
                 rtmpUrl={rtmpUrl}
                 publishToken={publishToken}
                 onStateChange={(s) =>

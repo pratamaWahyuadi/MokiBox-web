@@ -35,7 +35,7 @@ import { deriveWhipCandidates, publishWhip } from "@/lib/whip.js";
  * - onStateChange(state): "live" | "failed" | "stopped" — opsional, untuk
  *   chip status di halaman induk.
  */
-export default function BrowserBroadcaster({ rtmpUrl, publishToken, onStateChange }) {
+export default function BrowserBroadcaster({ streamPath, rtmpUrl, publishToken, onStateChange }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const handleRef = useRef(null);
@@ -200,7 +200,7 @@ export default function BrowserBroadcaster({ rtmpUrl, publishToken, onStateChang
       setError("Nyalakan kamera dulu.");
       return;
     }
-    const candidates = deriveWhipCandidates(rtmpUrl, publishToken);
+    const candidates = deriveWhipCandidates(streamPath, publishToken, rtmpUrl);
     if (!candidates.length) {
       setPubState("error");
       setError("Data live belum lengkap. Kembali dan buat live baru.");
@@ -233,7 +233,7 @@ export default function BrowserBroadcaster({ rtmpUrl, publishToken, onStateChang
       setError(err?.message || "Gagal tersambung ke server siaran.");
       notify("failed");
     }
-  }, [pubState, rtmpUrl, publishToken, notify]);
+  }, [pubState, streamPath, rtmpUrl, publishToken, notify]);
 
   /** Hentikan siaran (kamera tetap menyala untuk pratinjau). */
   const stopPublish = useCallback(() => {

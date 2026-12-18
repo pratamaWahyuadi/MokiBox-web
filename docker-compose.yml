@@ -13,8 +13,8 @@ services:
       - "127.0.0.1:3000:3000"
     environment:
       # Host backend yang di-proxy oleh /api-proxy (server-side).
-      # Default kode: mokiboxapi.binery.my.id — override di sini kalau pindah.
-      - API_BACKEND_HOST=${API_BACKEND_HOST:-mokiboxapi.binery.my.id}
+      # Default kode: api.mokibox.my.id — override di sini kalau pindah.
+      - API_BACKEND_HOST=${API_BACKEND_HOST:-api.mokibox.my.id}
       # Dev-only (IP langsung saat DNS bermasalah) — kosongkan di prod.
       - DEV_API_IP=${DEV_API_IP:-}
     build:
