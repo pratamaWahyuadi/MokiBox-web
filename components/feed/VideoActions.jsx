@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Heart, MessageCircle, Bookmark, Share2, Music2, Plus } from "lucide-react";
 import Avatar from "@/components/common/Avatar.jsx";
 import { profileHref } from "@/lib/paths.js";
+import { useSaveVideo } from "@/hooks/useSaveVideo.js";
+import { useShareVideo } from "@/hooks/useShareVideo.js";
 import HashtagText from "@/components/common/HashtagText.jsx";
 
 /**
@@ -19,33 +21,12 @@ import HashtagText from "@/components/common/HashtagText.jsx";
  */
 export default function VideoActions({ video, onToggleLike, onOpenComments }) {
   const router = useRouter();
-  const [bookmarked, setBookmarked] = useState(false);
-  const [shareToast, setShareToast] = useState(false);
+  const { saved, toggleSave } = useSaveVideo(video);
+  const { share, shareToast } = useShareVideo(video);
 
   const goProfile = (e) => {
     e?.stopPropagation?.();
     router.push(profileHref(video.user));
-  };
-
-  const handleShare = async (e) => {
-    e?.stopPropagation?.();
-    const shareUrl =
-      typeof window !== "undefined"
-        ? `${window.location.origin}${profileHref(video.user)}/video/${video.id}`
-        : "";
-    try {
-      if (typeof navigator !== "undefined" && navigator.share) {
-        await navigator.share({ title: video.title || "MokiBox video", url: shareUrl });
-        return;
-      }
-      if (typeof navigator !== "undefined" && navigator.clipboard) {
-        await navigator.clipboard.writeText(shareUrl);
-      }
-    } catch (err) {
-      // user cancel
-    }
-    setShareToast(true);
-    setTimeout(() => setShareToast(false), 1600);
   };
 
   return (
@@ -88,16 +69,16 @@ export default function VideoActions({ video, onToggleLike, onOpenComments }) {
         />
         <ActionButton
           label="Bookmark"
-          onClick={() => setBookmarked((b) => !b)}
+          onClick={toggleSave}
           icon={
             <Bookmark
-              className={`w-7 h-7 ${bookmarked ? "fill-moki-ink text-moki-ink" : "text-white"}`}
+              className={`w-7 h-7 ${saved ? "fill-moki-ink text-moki-ink" : "text-white"}`}
             />
           }
         />
         <ActionButton
           label="Share"
-          onClick={handleShare}
+          onClick={share}
           icon={<Share2 className="w-7 h-7 text-white" />}
         />
       </div>
@@ -128,7 +109,7 @@ export default function VideoActions({ video, onToggleLike, onOpenComments }) {
 
       {shareToast ? (
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-moki-bg/80 text-white text-xs px-3 py-2 rounded-lg z-20">
-          Link disalin
+          {shareToast}
         </div>
       ) : null}
     </>

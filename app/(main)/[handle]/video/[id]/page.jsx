@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Music2, Loader2, Trash2 } from "lucide-react";
+import { ArrowLeft, Bookmark, Heart, Loader2, Music2, Share2, Trash2 } from "lucide-react";
 import api from "@/lib/api";
 import { usePlayerStore } from "@/stores/usePlayerStore";
 import { parseHandle, profileHref } from "@/lib/paths.js";
@@ -16,6 +16,8 @@ import Button from "@/components/common/Button.jsx";
 import ErrorState from "@/components/common/ErrorState.jsx";
 import Spinner from "@/components/common/Spinner.jsx";
 import { ApiError } from "@/lib/apiError.js";
+import { useSaveVideo } from "@/hooks/useSaveVideo.js";
+import { useShareVideo } from "@/hooks/useShareVideo.js";
 
 /**
  * Halaman Detail Video — /@username/video/:id.
@@ -183,17 +185,16 @@ export default function VideoDetailPage({ params }) {
   }, []);
 
   const onToggleLike = async (vid, currentlyLiked) => {
-    setVideos((prev) =>
-      prev.map((v) =>
-        v.id === vid
-          ? {
-              ...v,
-              liked_by_me: !currentlyLiked,
-              likes_count: v.likes_count + (currentlyLiked ? -1 : 1),
-            }
-          : v
-      )
-    );
+    // `videos` dipakai feed mobile, `video` dipakai panel desktop.
+    const setLiked = (liked) => {
+      const patch = (v) =>
+        v && v.id === vid && Boolean(v.liked_by_me) !== liked
+          ? { ...v, liked_by_me: liked, likes_count: v.likes_count + (liked ? 1 : -1) }
+          : v;
+      setVideos((prev) => prev.map(patch));
+      setVideo(patch);
+    };
+    setLiked(!currentlyLiked);
     try {
       if (currentlyLiked) {
         await api.unlikeVideo(vid);
@@ -201,17 +202,7 @@ export default function VideoDetailPage({ params }) {
         await api.likeVideo(vid);
       }
     } catch (err) {
-      setVideos((prev) =>
-        prev.map((v) =>
-          v.id === vid
-            ? {
-                ...v,
-                liked_by_me: currentlyLiked,
-                likes_count: v.likes_count + (currentlyLiked ? 1 : -1),
-              }
-            : v
-        )
-      );
+      setLiked(currentlyLiked);
       if (!(err instanceof ApiError)) throw err;
     }
   };
@@ -488,6 +479,10 @@ export default function VideoDetailPage({ params }) {
               </div>
               {!video.is_owner ? <FollowButton userId={video.user.id} /> : null}
             </div>
+            <DesktopActions
+              video={video}
+              onToggleLike={() => onToggleLike(video.id, Boolean(video.liked_by_me))}
+            />
           </div>
 
           <div className="flex-1 min-h-0">
@@ -560,9 +555,54 @@ function DeleteVideoDialog({ deleting, error, onClose, onConfirm }) {
   );
 }
 
+/** Like, simpan, dan share di panel info desktop. */
+function DesktopActions({ video, onToggleLike }) {
+  const { saved, toggleSave } = useSaveVideo(video);
+  const { share, shareToast } = useShareVideo(video);
+  const liked = Boolean(video.liked_by_me);
+
+  return (
+    <div className="mt-3 flex items-center gap-2">
+      <Button size="sm" variant="outline" onClick={onToggleLike} aria-pressed={liked} aria-label="Like">
+        <Heart className={`w-4 h-4 ${liked ? "fill-moki-accent text-moki-accent" : ""}`} />
+        {video.likes_count}
+      </Button>
+      <Button size="sm" variant="outline" onClick={toggleSave} aria-pressed={saved}>
+        <Bookmark className={`w-4 h-4 ${saved ? "fill-moki-ink text-moki-ink" : ""}`} />
+        {saved ? "Tersimpan" : "Simpan"}
+      </Button>
+      <Button size="sm" variant="outline" onClick={share}>
+        <Share2 className="w-4 h-4" />
+        {shareToast || "Share"}
+      </Button>
+    </div>
+  );
+}
+
 function FollowButton({ userId }) {
   const [following, setFollowing] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // Sibuk sampai status follow yang sebenarnya diketahui.
+  const [busy, setBusy] = useState(true);
+
+  // VideoObject.user tidak membawa is_following, jadi ambil dari profil.
+  useEffect(() => {
+    let alive = true;
+    setBusy(true);
+    api
+      .getUserByIdOrUsername(userId)
+      .then((res) => {
+        if (alive) setFollowing(Boolean(res?.data?.is_following));
+      })
+      .catch(() => {
+        // status tidak diketahui -> tetap tawarkan Follow (backend idempoten)
+      })
+      .finally(() => {
+        if (alive) setBusy(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
 
   const toggle = async () => {
     if (busy) return;

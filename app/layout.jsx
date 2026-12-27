@@ -4,6 +4,8 @@ import ThemeApplier from "@/components/common/ThemeApplier.jsx";
 import LocaleApplier from "@/components/common/LocaleApplier.jsx";
 
 export const metadata = {
+  // Tanpa ini Next menulis og:image sebagai http://localhost:3000/...
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://mokibox.my.id"),
   title: "MokiBox — Short Video",
   description: "MokiBox — short videos, your way.",
   icons: {
