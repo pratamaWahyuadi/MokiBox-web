@@ -32,6 +32,8 @@ export const useAuthStore = create(
       me: null,
       hasHydrated: false,
       authError: null,
+      // true sejak tombol Keluar ditekan sampai browser pindah ke Zitadel.
+      loggingOut: false,
 
       setHasHydrated: (v) => set({ hasHydrated: Boolean(v) }),
 
@@ -85,7 +87,7 @@ export const useAuthStore = create(
         } catch {
           // ignore — storage bisa diblokir browser
         }
-        set({ currentUserId: null, me: null, authError: null });
+        set({ currentUserId: null, me: null, authError: null, loggingOut: true });
         window.location.assign(url);
       },
     }),

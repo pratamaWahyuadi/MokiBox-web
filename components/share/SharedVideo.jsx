@@ -84,6 +84,9 @@ export default function SharedVideo({ video }) {
           </h1>
           <p className="text-xs text-moki-mute truncate">@{video.user.username}</p>
         </div>
+        <Button size="sm" variant="outline" onClick={() => router.push("/home")}>
+          Video lain
+        </Button>
         <Button size="sm" onClick={goLogin}>
           Masuk
         </Button>

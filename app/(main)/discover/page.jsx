@@ -13,6 +13,7 @@ import Button from "@/components/common/Button.jsx";
 import SearchInput from "@/components/common/SearchInput.jsx";
 import Spinner from "@/components/common/Spinner.jsx";
 import ErrorState from "@/components/common/ErrorState.jsx";
+import { useRequireLogin } from "@/hooks/useRequireLogin.js";
 import { useAuthStore } from "@/stores/useAuthStore";
 
 const TRENDING = ["Kucing Lucu", "Resep Harian", "Skate", "DIY", "Comedy", "Sunset", "Mahal"];
@@ -25,6 +26,12 @@ function DiscoverInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentUserId = useAuthStore((s) => s.currentUserId);
+  const requireLogin = useRequireLogin();
+
+  const openProfile = (u) => {
+    const href = profileHref(u);
+    if (requireLogin("Masuk untuk melihat profil ini.", href)) router.push(href);
+  };
 
   const q = searchParams.get("q") || "";
   const [tab, setTab] = useState("akun");
@@ -144,7 +151,7 @@ function DiscoverInner() {
                     users={users || []}
                     q={q}
                     currentUserId={currentUserId}
-                    onOpen={(u) => router.push(profileHref(u))}
+                    onOpen={openProfile}
                   />
                 ) : (
                   <VideoResults
@@ -300,8 +307,9 @@ function UserResults({ users, q, currentUserId, onOpen }) {
 function FollowButton({ userId }) {
   const [following, setFollowing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const requireLogin = useRequireLogin();
   const toggle = async () => {
-    if (busy) return;
+    if (busy || !requireLogin("Masuk untuk follow akun ini.")) return;
     setBusy(true);
     const was = following;
     setFollowing(!was);

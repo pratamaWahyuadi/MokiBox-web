@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Music2 } from "lucide-react";
 import api from "@/lib/api";
+import { useAuthStore } from "@/stores/useAuthStore";
 import { usePlayerStore } from "@/stores/usePlayerStore";
 import VideoPlayer from "@/components/feed/VideoPlayer.jsx";
 import VideoActions from "@/components/feed/VideoActions.jsx";
@@ -147,6 +148,7 @@ export default function Feed() {
   };
 
   const onTrackView = useCallback((videoId) => {
+    if (!useAuthStore.getState().currentUserId) return; // backend butuh akun
     api.trackView(videoId).catch(() => {});
   }, []);
 

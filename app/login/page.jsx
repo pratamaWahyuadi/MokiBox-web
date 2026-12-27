@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogIn, ShieldCheck } from "lucide-react";
 import { useAuthStore } from "@/stores/useAuthStore";
@@ -31,7 +32,7 @@ export default function LoginPage() {
         <Logo size={72} showWordmark className="mb-4" />
         <h1 className="sr-only">MokiBox</h1>
         <p className="text-moki-mute mt-2 text-sm sm:text-base">
-          Masuk untuk menonton, upload, dan terhubung.
+          Masuk untuk like, komentar, upload, dan chat.
         </p>
       </header>
 
@@ -43,6 +44,13 @@ export default function LoginPage() {
         <LogIn className="w-5 h-5" />
         Login dengan Zitadel
       </button>
+
+      <Link
+        href="/home"
+        className="mt-3 w-full rounded-2xl border border-moki-line px-4 py-3 text-center text-sm font-semibold text-moki-text hover:bg-moki-surface transition"
+      >
+        Nonton tanpa login
+      </Link>
 
       {authError ? (
         <p
