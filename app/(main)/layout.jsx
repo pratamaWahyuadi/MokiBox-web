@@ -3,13 +3,16 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { saveReturnTo } from "@/lib/returnTo.js";
 import Sidebar from "@/components/nav/Sidebar.jsx";
 import BottomNav from "@/components/nav/BottomNav.jsx";
 import ThemePicker from "@/components/common/ThemePicker.jsx";
 
 /**
  * Layout untuk halaman "main" (post-login).
- * - Auth gate: validasi token Zitadel + session API; invalid -> /login.
+ * - Auth gate: validasi token Zitadel + session API; invalid -> /login, lalu
+ *   kembali ke halaman ini setelah login. Tamu di halaman detail video
+ *   diarahkan ke halaman publik /v/:id (link share lama tetap berfungsi).
  * - Desktop: render Sidebar + children.
  * - Mobile: render children fullscreen + BottomNav floating.
  * - Item nav yang belum ada halamannya tampilkan toast "coming soon".
@@ -28,7 +31,11 @@ export default function MainLayout({ children }) {
     loadSession().then((ok) => {
       if (!alive) return;
       setChecked(true);
-      if (!ok) router.replace("/login");
+      if (ok) return;
+      const { pathname, search } = window.location;
+      saveReturnTo(`${pathname}${search}`);
+      const sharedId = pathname.match(/^\/[^/]+\/video\/([^/]+)\/?$/)?.[1];
+      router.replace(sharedId ? `/v/${sharedId}` : "/login");
     });
     return () => {
       alive = false;

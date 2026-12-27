@@ -4,11 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { exchangeCode, verifyState } from "@/lib/zitadel.js";
+import { takeReturnTo } from "@/lib/returnTo.js";
 import Logo from "@/components/common/Logo.jsx";
 
 /**
  * Callback OIDC: Zitadel redirect ke sini dengan ?code=&state=.
- * Tukar code -> token (PKCE), lalu load session (GET /users/me) -> /home.
+ * Tukar code -> token (PKCE), lalu load session (GET /users/me) -> halaman
+ * yang tadinya dituju (default /home).
  * Kalau error, tampilkan pesan + tombol balik ke /login.
  */
 export default function AuthCallbackPage() {
@@ -38,7 +40,7 @@ export default function AuthCallbackPage() {
         await exchangeCode(code);
         const ok = await loadSession();
         if (!ok) throw new Error("Session tidak valid setelah login");
-        router.replace("/home");
+        router.replace(takeReturnTo("/home"));
       } catch (err) {
         setError(err?.message || "Login gagal, coba lagi.");
       }

@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Share2, Play, Lock, Pencil, Video, LogOut, Settings, MessageCircle } from "lucide-react";
 import api from "@/lib/api";
 import { useAuthStore } from "@/stores/useAuthStore";
-import { parseHandle, profileHref } from "@/lib/paths.js";
+import { parseHandle, profileHref, videoHref } from "@/lib/paths.js";
+import { shareLink, shareToastText } from "@/lib/share.js";
 import Avatar from "@/components/common/Avatar.jsx";
 import Button from "@/components/common/Button.jsx";
 import Spinner from "@/components/common/Spinner.jsx";
@@ -14,9 +15,18 @@ import FollowListModal from "@/components/profile/FollowListModal.jsx";
 import EditProfileModal from "@/components/settings/EditProfileModal.jsx";
 import { ApiError } from "@/lib/apiError.js";
 
+const OWNER_TABS = ["liked", "saved"];
+
+const EMPTY_TEXT = {
+  videos: "Belum ada video.",
+  liked: "Daftar video yang disukai segera hadir.",
+  saved: "Belum ada video tersimpan.",
+};
+
 /**
  * Halaman Profil — /@username.
- * Header sticky, profile header, tabs Videos/Liked (liked hanya untuk owner),
+ * Header sticky, profile header, tabs Videos/Liked/Tersimpan (dua terakhir
+ * hanya untuk owner),
  * grid video 3 kolom dengan infinite scroll cursor-based.
  */
 export default function ProfilePage({ params }) {
@@ -25,7 +35,8 @@ export default function ProfilePage({ params }) {
   const currentUserId = useAuthStore((s) => s.currentUserId);
 
   const handle = parseHandle(params?.handle);
-  const tab = searchParams.get("tab") === "liked" ? "liked" : "videos";
+  const tabParam = searchParams.get("tab");
+  const tab = OWNER_TABS.includes(tabParam) ? tabParam : "videos";
 
   const [user, setUser] = useState(null);
   const [profileError, setProfileError] = useState(null);
@@ -39,7 +50,7 @@ export default function ProfilePage({ params }) {
   const [totalLikes, setTotalLikes] = useState(0);
 
   const [editOpen, setEditOpen] = useState(false);
-  const [shareToast, setShareToast] = useState(false);
+  const [shareToast, setShareToast] = useState(null);
   // Modal Followers/Following.
   const [followModal, setFollowModal] = useState(null); // "followers" | "following" | null
   const logout = useAuthStore((s) => s.logout);
@@ -107,6 +118,8 @@ export default function ProfilePage({ params }) {
         const res =
           tab === "liked"
             ? await api.getUserLikedVideos(user.id, { cursor: reset ? null : cursor })
+            : tab === "saved"
+            ? await api.getSavedVideos({ cursor: reset ? null : cursor })
             : await api.getUserVideos(user.id, { cursor: reset ? null : cursor });
         const next = res?.data || [];
         const nextCursor = res?.pagination?.next_cursor ?? null;
@@ -125,7 +138,7 @@ export default function ProfilePage({ params }) {
 
   useEffect(() => {
     if (!user?.id) return;
-    if (tab === "liked" && !isOwner) return;
+    if (tab !== "videos" && !isOwner) return;
     loadVideos({ reset: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, tab, isOwner]);
@@ -147,7 +160,7 @@ export default function ProfilePage({ params }) {
   }, [isOwner, currentUserId]);
 
   const switchTab = (next) => {
-    const q = next === "liked" ? "?tab=liked" : "";
+    const q = OWNER_TABS.includes(next) ? `?tab=${next}` : "";
     router.replace(`${profileHref(user)}${q}`);
   };
 
@@ -181,19 +194,9 @@ export default function ProfilePage({ params }) {
       typeof window !== "undefined"
         ? `${window.location.origin}${profileHref(user)}`
         : "";
-    try {
-      if (typeof navigator !== "undefined" && navigator.share) {
-        await navigator.share({ title: `@${user.username} di MokiBox`, url });
-        return;
-      }
-      if (typeof navigator !== "undefined" && navigator.clipboard) {
-        await navigator.clipboard.writeText(url);
-      }
-    } catch (err) {
-      // user cancel
-    }
-    setShareToast(true);
-    setTimeout(() => setShareToast(false), 1600);
+    const result = await shareLink({ title: `@${user.username} di MokiBox`, url });
+    setShareToast(shareToastText(result));
+    setTimeout(() => setShareToast(null), 1600);
   };
 
   if (profileLoading) return <ProfileSkeleton />;
@@ -292,7 +295,10 @@ export default function ProfilePage({ params }) {
         <div className="max-w-3xl mx-auto flex">
           <TabButton active={tab === "videos"} onClick={() => switchTab("videos")} label="Videos" />
           {isOwner ? (
-            <TabButton active={tab === "liked"} onClick={() => switchTab("liked")} label="Liked" />
+            <>
+              <TabButton active={tab === "liked"} onClick={() => switchTab("liked")} label="Liked" />
+              <TabButton active={tab === "saved"} onClick={() => switchTab("saved")} label="Tersimpan" />
+            </>
           ) : null}
         </div>
       </div>
@@ -308,7 +314,7 @@ export default function ProfilePage({ params }) {
           <div className="flex flex-col items-center justify-center py-16 text-moki-mute">
             <Video className="w-10 h-10 mb-3 opacity-60" />
             <p className="text-sm">
-              {tab === "liked" ? "Daftar video yang disukai segera hadir." : "Belum ada video."}
+              {EMPTY_TEXT[tab]}
             </p>
           </div>
         ) : (
@@ -325,7 +331,7 @@ export default function ProfilePage({ params }) {
                   type="button"
                   onClick={() => {
                     if (notReady) return;
-                    router.push(`${profileHref(user)}/video/${v.id}`);
+                    router.push(videoHref(v.user || user, v.id));
                   }}
                   className="relative aspect-[3/4] bg-moki-surface overflow-hidden group"
                   aria-label={
@@ -382,7 +388,7 @@ export default function ProfilePage({ params }) {
 
       {shareToast ? (
         <div className="fixed top-6 left-1/2 -translate-x-1/2 bg-moki-surface border border-moki-line text-moki-text text-xs px-3 py-2 rounded-lg shadow-lg z-50">
-          Link profil disalin
+          {shareToast}
         </div>
       ) : null}
 

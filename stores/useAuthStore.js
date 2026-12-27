@@ -10,6 +10,7 @@ import {
   endSessionUrl,
 } from "@/lib/zitadel.js";
 import { getMe } from "@/lib/api.js";
+import { clearReturnTo } from "@/lib/returnTo.js";
 
 /**
  * Auth store — Zitadel OIDC (PKCE S256) via lib/zitadel.js.
@@ -89,6 +90,7 @@ export const useAuthStore = create(
           // fallback ke /login kalau URL end-session gagal dibangun
         }
         clearTokens();
+        clearReturnTo();
         try {
           sessionStorage.removeItem("mokibox.pkce");
         } catch {

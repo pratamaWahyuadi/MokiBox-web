@@ -11,6 +11,7 @@
 
 import https from "node:https";
 import { NextResponse } from "next/server";
+import { clientIpHeaders } from "@/lib/clientIp.js";
 
 export const dynamic = "force-dynamic";
 
@@ -136,6 +137,8 @@ function proxy(req, path, bodyBuf) {
     if (r2Match) {
       // R2 presigned: jangan kirim Bearer (SigV4 mismatch — lesson PR #51).
       delete headers.authorization;
+    } else {
+      Object.assign(headers, clientIpHeaders(req.headers));
     }
     if (bodyBuf) headers["content-length"] = String(bodyBuf.length);
 
