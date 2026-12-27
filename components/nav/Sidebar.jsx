@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { Home, Compass, Plus, MessageCircle, User, LogOut, Radio, Settings } from "lucide-react";
 import { useAuthStore } from "@/stores/useAuthStore";
@@ -61,7 +62,7 @@ export default function Sidebar({ onDisabledClick }) {
             };
             return (
               <li key={item.key}>
-                <a
+                <Link
                   href={href}
                   onClick={handle}
                   aria-current={active ? "page" : undefined}
@@ -78,7 +79,7 @@ export default function Sidebar({ onDisabledClick }) {
                       soon
                     </span>
                   ) : null}
-                </a>
+                </Link>
               </li>
             );
           })}

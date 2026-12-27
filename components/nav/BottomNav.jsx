@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Home, Compass, Plus, MessageCircle, User } from "lucide-react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { profileHref } from "@/lib/paths.js";
@@ -74,7 +75,7 @@ export default function BottomNav({ onDisabledClick }) {
           }
           return (
             <li key={item.key} className="flex-1">
-              <a
+              <Link
                 href={href}
                 onClick={handle}
                 aria-current={active ? "page" : undefined}
@@ -84,7 +85,7 @@ export default function BottomNav({ onDisabledClick }) {
               >
                 <Icon className={`w-5 h-5 ${active ? "text-moki-accent" : ""}`} />
                 <span>{item.label}</span>
-              </a>
+              </Link>
             </li>
           );
         })}

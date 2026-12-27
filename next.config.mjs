@@ -10,13 +10,9 @@ const nextConfig = {
   // .next/standalone berisi server.js minimal + node_modules ter-prune.
   // Tidak mengubah perilaku `next dev` / `next start` biasa.
   output: "standalone",
-  images: {
-    remotePatterns: [
-      { protocol: "https", hostname: "picsum.photos" },
-      { protocol: "https", hostname: "fastly.picsum.photos" },
-      { protocol: "https", hostname: "i.pravatar.cc" },
-    ],
-  },
+  // Optimasi gambar dimatikan: semua gambar sudah `unoptimized`, sedangkan
+  // endpoint /_next/image di Next < 15.5.28 punya celah eksekusi kode.
+  images: { unoptimized: true },
   experimental: {
     optimizePackageImports: ["lucide-react"],
   },

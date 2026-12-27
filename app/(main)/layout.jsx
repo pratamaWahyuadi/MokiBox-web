@@ -6,6 +6,7 @@ import { useAuthStore } from "@/stores/useAuthStore";
 import { saveReturnTo } from "@/lib/returnTo.js";
 import Sidebar from "@/components/nav/Sidebar.jsx";
 import BottomNav from "@/components/nav/BottomNav.jsx";
+import ErrorState from "@/components/common/ErrorState.jsx";
 import ThemePicker from "@/components/common/ThemePicker.jsx";
 
 /**
@@ -24,10 +25,13 @@ export default function MainLayout({ children }) {
   const loadSession = useAuthStore((s) => s.loadSession);
   const [toast, setToast] = useState(null);
   const [checked, setChecked] = useState(false);
+  const [sessionError, setSessionError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!hasHydrated) return;
     let alive = true;
+    setSessionError(null);
     loadSession().then((ok) => {
       if (!alive) return;
       setChecked(true);
@@ -36,17 +40,31 @@ export default function MainLayout({ children }) {
       saveReturnTo(`${pathname}${search}`);
       const sharedId = pathname.match(/^\/[^/]+\/video\/([^/]+)\/?$/)?.[1];
       router.replace(sharedId ? `/v/${sharedId}` : "/login");
+    }).catch((err) => {
+      if (alive) setSessionError(err);
     });
     return () => {
       alive = false;
     };
-  }, [hasHydrated, loadSession, router]);
+  }, [hasHydrated, loadSession, router, attempt]);
 
   useEffect(() => {
     if (!toast) return undefined;
     const t = setTimeout(() => setToast(null), 1800);
     return () => clearTimeout(t);
   }, [toast]);
+
+  if (sessionError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-moki-bg">
+        <ErrorState
+          error={sessionError}
+          title="Server sedang bermasalah"
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
+      </div>
+    );
+  }
 
   if (!hasHydrated || !checked || !currentUserId) {
     return (

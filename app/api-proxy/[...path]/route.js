@@ -48,9 +48,27 @@ const HLS_ORIGIN_RE = new RegExp(
 //     padahal file-nya sama — cache browser saja tidak akan pernah hit.
 const R2_ORIGIN_RE = /https?:\/\/([a-z0-9.-]+\.r2\.cloudflarestorage\.com)/gi;
 
+// /r2/<host>/... HANYA untuk segmen video dari storage kita. Tanpa batas ini
+// siapa pun bisa menyajikan HTML-nya sendiri di origin kita dan mencuri token
+// login. R2_HOST (host akun R2 kita) wajib diisi di produksi: akun R2 lain
+// juga berakhiran .r2.cloudflarestorage.com. Tipe konten selalu dipaksa di
+// bawah, jadi respons tidak pernah bisa dirender sebagai halaman.
+const R2_HOST = (process.env.R2_HOST || "").toLowerCase();
+const R2_HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.r2\.cloudflarestorage\.com$/;
+const SEGMENT_TYPES = { ts: "video/mp2t", m4s: "video/iso.segment", mp4: "video/mp4" };
+
+function segmentType(path) {
+  return SEGMENT_TYPES[path.split("?")[0].match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase()] || null;
+}
+
+function isOwnR2Host(host) {
+  const h = host.toLowerCase();
+  return R2_HOST ? h === R2_HOST : R2_HOST_RE.test(h);
+}
+
 /* ------------------------------------------------------------------ *
  * SEG CACHE — cache byte segmen .ts di memori server, TTL 10 menit.
- * Key = path upstream TANPA query (signature presigned berubah tiap
+ * Key = host + path upstream TANPA query (signature presigned berubah tiap
  * playlist fetch, file tetap sama). Cap ukuran total biar memory aman.
  * ------------------------------------------------------------------ */
 const SEG_TTL_MS = 10 * 60 * 1000; // 10 menit
@@ -95,28 +113,31 @@ function proxy(req, path, bodyBuf) {
     let upstreamPath = `/${path}`;
     let dest = DEV_API_IP || API_HOST;
     let servername = API_HOST;
-    let isSegment = false;
+    let segType = null;
 
     const r2Match = upstreamPath.match(/^\/r2\/([^/]+)(\/.*)$/);
     if (r2Match) {
       const r2Host = r2Match[1];
       upstreamPath = r2Match[2];
+      segType = segmentType(upstreamPath);
+      if (!isOwnR2Host(r2Host) || !segType || !["GET", "HEAD"].includes(req.method)) {
+        return resolve(new NextResponse(null, { status: 404 }));
+      }
       dest = r2Host;
       servername = r2Host;
-      isSegment = /\.(ts|m4s|mp4)$/i.test(upstreamPath.split("?")[0]);
     }
+    const segKey = segType ? `${dest}${upstreamPath.split("?")[0]}` : null;
 
     // Cache hit? Langsung balas tanpa fetch upstream.
-    if (isSegment && req.method === "GET") {
-      const key = upstreamPath.split("?")[0];
-      const cached = segCacheGet(key);
+    if (segKey && req.method === "GET") {
+      const cached = segCacheGet(segKey);
       if (cached) {
-        const ct = "video/mp2t";
         return resolve(
           new NextResponse(cached, {
             status: 200,
             headers: {
-              "content-type": ct,
+              "content-type": segType,
+              "x-content-type-options": "nosniff",
               "cache-control": "public, max-age=600",
               "x-moki-cache": "HIT",
             },
@@ -161,7 +182,7 @@ function proxy(req, path, bodyBuf) {
           // Playlist HLS (master + variant) -> rewrite URL absolut API host
           // menjadi path same-origin /api-proxy, DAN URL segmen R2 menjadi
           // /api-proxy/r2/<host>/<path>?<query> (cacheable via SEG_CACHE).
-          if (ct.includes("mpegurl") || upstreamPath.includes(".m3u8")) {
+          if (!segType && (ct.includes("mpegurl") || upstreamPath.includes(".m3u8"))) {
             body = Buffer.from(
               body
                 .toString("utf8")
@@ -172,8 +193,8 @@ function proxy(req, path, bodyBuf) {
           }
 
           // Simpan segmen sukses ke cache server-side.
-          if (isSegment && upstreamRes.statusCode === 200 && body.length) {
-            segCachePut(upstreamPath.split("?")[0], body);
+          if (segKey && upstreamRes.statusCode === 200 && body.length) {
+            segCachePut(segKey, body);
           }
 
           const respHeaders = {};
@@ -181,7 +202,11 @@ function proxy(req, path, bodyBuf) {
             const v = upstreamRes.headers[h];
             if (v) respHeaders[h] = v;
           });
-          if (isSegment && upstreamRes.statusCode === 200) {
+          if (segType) {
+            respHeaders["content-type"] = segType;
+            respHeaders["x-content-type-options"] = "nosniff";
+          }
+          if (segType && upstreamRes.statusCode === 200) {
             respHeaders["cache-control"] = "public, max-age=600";
             respHeaders["x-moki-cache"] = "MISS";
           }

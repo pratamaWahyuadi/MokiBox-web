@@ -178,6 +178,7 @@ export default function VideoPlayer({
   }, []);
 
   const onProgressClick = (e) => {
+    e.stopPropagation(); // jangan ikut memicu play/pause
     const el = videoRef.current;
     if (!el || !el.duration) return;
     const rect = e.currentTarget.getBoundingClientRect();
@@ -246,7 +247,7 @@ export default function VideoPlayer({
       </button>
 
       <div
-        className="absolute bottom-0 left-0 right-0 h-1 bg-white/20 cursor-pointer z-10"
+        className="absolute bottom-0 left-0 right-0 h-3 flex items-end cursor-pointer z-10"
         onClick={onProgressClick}
         role="progressbar"
         aria-valuemin={0}
@@ -254,10 +255,12 @@ export default function VideoPlayer({
         aria-valuenow={Math.round(progress * 100)}
         aria-label="Seek video"
       >
-        <div
-          className="h-full bg-moki-accent"
-          style={{ width: `${Math.min(Math.max(progress * 100, 0), 100)}%` }}
-        />
+        <div className="w-full h-1 bg-white/20">
+          <div
+            className="h-full bg-moki-accent"
+            style={{ width: `${Math.min(Math.max(progress * 100, 0), 100)}%` }}
+          />
+        </div>
       </div>
 
       {duration > 0 ? (

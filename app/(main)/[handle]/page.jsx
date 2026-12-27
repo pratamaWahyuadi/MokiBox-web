@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Share2, Play, Lock, Pencil, Video, LogOut, Settings, MessageCircle } from "lucide-react";
 import api from "@/lib/api";
@@ -36,7 +36,6 @@ export default function ProfilePage({ params }) {
 
   const handle = parseHandle(params?.handle);
   const tabParam = searchParams.get("tab");
-  const tab = OWNER_TABS.includes(tabParam) ? tabParam : "videos";
 
   const [user, setUser] = useState(null);
   const [profileError, setProfileError] = useState(null);
@@ -56,6 +55,9 @@ export default function ProfilePage({ params }) {
   const logout = useAuthStore((s) => s.logout);
 
   const isOwner = Boolean(user && currentUserId && user.id === currentUserId);
+  const tab = isOwner && OWNER_TABS.includes(tabParam) ? tabParam : "videos";
+  // Nomor permintaan terakhir: balasan tab yang sudah ditinggalkan dibuang.
+  const loadSeqRef = useRef(0);
 
   const fetchProfile = useCallback(async () => {
     if (!handle) return;
@@ -110,8 +112,10 @@ export default function ProfilePage({ params }) {
 
   const loadVideos = useCallback(
     async ({ reset = false } = {}) => {
-      if (!user?.id || loadingVideos) return;
-      if (!reset && !hasMore) return;
+      if (!user?.id) return;
+      if (!reset && (loadingVideos || !hasMore)) return;
+      const seq = ++loadSeqRef.current;
+      if (reset) setVideos([]);
       setLoadingVideos(true);
       setVideosError(null);
       try {
@@ -121,16 +125,16 @@ export default function ProfilePage({ params }) {
             : tab === "saved"
             ? await api.getSavedVideos({ cursor: reset ? null : cursor })
             : await api.getUserVideos(user.id, { cursor: reset ? null : cursor });
+        if (seq !== loadSeqRef.current) return;
         const next = res?.data || [];
         const nextCursor = res?.pagination?.next_cursor ?? null;
         setVideos((prev) => (reset ? next : [...prev, ...next]));
         setCursor(nextCursor);
         setHasMore(Boolean(nextCursor));
       } catch (err) {
-        setVideosError(err);
-        if (reset) setVideos([]);
+        if (seq === loadSeqRef.current) setVideosError(err);
       } finally {
-        setLoadingVideos(false);
+        if (seq === loadSeqRef.current) setLoadingVideos(false);
       }
     },
     [user?.id, tab, cursor, hasMore, loadingVideos]
@@ -138,7 +142,6 @@ export default function ProfilePage({ params }) {
 
   useEffect(() => {
     if (!user?.id) return;
-    if (tab !== "videos" && !isOwner) return;
     loadVideos({ reset: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, tab, isOwner]);
