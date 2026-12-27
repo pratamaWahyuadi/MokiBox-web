@@ -13,6 +13,11 @@ const nextConfig = {
   // Optimasi gambar dimatikan: semua gambar sudah `unoptimized`, sedangkan
   // endpoint /_next/image di Next < 15.5.28 punya celah eksekusi kode.
   images: { unoptimized: true },
+  // Halaman depan = feed. Di sini, bukan redirect() di app/page.jsx: halaman
+  // statis itu dibalas 307 tanpa header Location (preview link & healthcheck gagal).
+  async redirects() {
+    return [{ source: "/", destination: "/home", permanent: false }];
+  },
   experimental: {
     optimizePackageImports: ["lucide-react"],
   },
