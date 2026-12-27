@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { profileHref } from "@/lib/paths.js";
+import { saveReturnTo } from "@/lib/returnTo.js";
 import ThemeToggle from "@/components/common/ThemeToggle.jsx";
 import CreateMenu from "@/components/nav/CreateMenu.jsx";
 
@@ -26,7 +27,7 @@ const ITEMS = [
 export default function BottomNav({ onDisabledClick }) {
   const pathname = usePathname() || "";
   const me = useAuthStore((s) => s.me);
-  const profilePath = me ? profileHref(me) : null;
+  const profilePath = me ? profileHref(me) : "/login";
   const [createOpen, setCreateOpen] = useState(false);
 
   return (
@@ -56,6 +57,7 @@ export default function BottomNav({ onDisabledClick }) {
               if (typeof onDisabledClick === "function") onDisabledClick(item.label || "Segera hadir");
               return;
             }
+            if (isProfile && !me) saveReturnTo(`${pathname}${window.location.search}`);
           };
           if (item.primary) {
             return (
@@ -84,7 +86,7 @@ export default function BottomNav({ onDisabledClick }) {
                 }`}
               >
                 <Icon className={`w-5 h-5 ${active ? "text-moki-accent" : ""}`} />
-                <span>{item.label}</span>
+                <span>{isProfile && !me ? "Masuk" : item.label}</span>
               </Link>
             </li>
           );

@@ -1,52 +1,69 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { SESSION_ENDED_EVENT } from "@/lib/api.js";
+import { isGuestPath } from "@/lib/guestPaths.js";
 import { saveReturnTo } from "@/lib/returnTo.js";
+import LoginPrompt from "@/components/auth/LoginPrompt.jsx";
 import Sidebar from "@/components/nav/Sidebar.jsx";
 import BottomNav from "@/components/nav/BottomNav.jsx";
 import ErrorState from "@/components/common/ErrorState.jsx";
 import ThemePicker from "@/components/common/ThemePicker.jsx";
 
 /**
- * Layout untuk halaman "main" (post-login).
- * - Auth gate: validasi token Zitadel + session API; invalid -> /login, lalu
- *   kembali ke halaman ini setelah login. Tamu di halaman detail video
- *   diarahkan ke halaman publik /v/:id (link share lama tetap berfungsi).
+ * Layout untuk halaman "main".
+ * - Auth gate: tamu boleh membuka halaman di lib/guestPaths.js; halaman lain
+ *   -> /login, lalu kembali ke halaman ini setelah login. Tamu di halaman
+ *   detail video diarahkan ke halaman publik /v/:id.
  * - Desktop: render Sidebar + children.
  * - Mobile: render children fullscreen + BottomNav floating.
  * - Item nav yang belum ada halamannya tampilkan toast "coming soon".
  */
 export default function MainLayout({ children }) {
   const router = useRouter();
+  const pathname = usePathname() || "";
   const currentUserId = useAuthStore((s) => s.currentUserId);
   const hasHydrated = useAuthStore((s) => s.hasHydrated);
   const loadSession = useAuthStore((s) => s.loadSession);
+  const loggingOut = useAuthStore((s) => s.loggingOut);
   const [toast, setToast] = useState(null);
   const [checked, setChecked] = useState(false);
   const [sessionError, setSessionError] = useState(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!hasHydrated) return;
+    if (!hasHydrated) return undefined;
     let alive = true;
     setSessionError(null);
-    loadSession().then((ok) => {
-      if (!alive) return;
-      setChecked(true);
-      if (ok) return;
-      const { pathname, search } = window.location;
-      saveReturnTo(`${pathname}${search}`);
-      const sharedId = pathname.match(/^\/[^/]+\/video\/([^/]+)\/?$/)?.[1];
-      router.replace(sharedId ? `/v/${sharedId}` : "/login");
-    }).catch((err) => {
-      if (alive) setSessionError(err);
-    });
+    loadSession()
+      .then(() => alive && setChecked(true))
+      .catch((err) => alive && setSessionError(err));
     return () => {
       alive = false;
     };
-  }, [hasHydrated, loadSession, router, attempt]);
+  }, [hasHydrated, loadSession, attempt]);
+
+  // Sesi ditolak server di tengah jalan -> lanjut sebagai tamu.
+  useEffect(() => {
+    const onEnded = () => useAuthStore.setState({ currentUserId: null, me: null });
+    window.addEventListener(SESSION_ENDED_EVENT, onEnded);
+    return () => window.removeEventListener(SESSION_ENDED_EVENT, onEnded);
+  }, []);
+
+  const allowed = checked && !loggingOut && (Boolean(currentUserId) || isGuestPath(pathname));
+
+  useEffect(() => {
+    if (!checked || loggingOut || allowed) return;
+    const sharedId = pathname.match(/^\/[^/]+\/video\/([^/]+)\/?$/)?.[1];
+    if (sharedId) {
+      router.replace(`/v/${sharedId}`);
+      return;
+    }
+    saveReturnTo(`${pathname}${window.location.search}`);
+    router.replace("/login");
+  }, [checked, loggingOut, allowed, pathname, router]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -66,10 +83,10 @@ export default function MainLayout({ children }) {
     );
   }
 
-  if (!hasHydrated || !checked || !currentUserId) {
+  if (!allowed) {
     return (
       <div className="min-h-screen flex items-center justify-center text-moki-mute">
-        <div className="animate-pulse text-sm">Mengarahkan…</div>
+        <div className="animate-pulse text-sm">Memuat…</div>
       </div>
     );
   }
@@ -92,7 +109,8 @@ export default function MainLayout({ children }) {
         </div>
       ) : null}
 
-      <ThemePicker />
+      <LoginPrompt />
+      {currentUserId ? <ThemePicker /> : null}
     </div>
   );
 }

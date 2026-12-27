@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Heart, MessageCircle, Bookmark, Share2, Music2, Plus } from "lucide-react";
 import Avatar from "@/components/common/Avatar.jsx";
-import { profileHref } from "@/lib/paths.js";
+import { profileHref, videoHref } from "@/lib/paths.js";
+import { useRequireLogin } from "@/hooks/useRequireLogin.js";
 import { useSaveVideo } from "@/hooks/useSaveVideo.js";
 import { useShareVideo } from "@/hooks/useShareVideo.js";
 import HashtagText from "@/components/common/HashtagText.jsx";
@@ -23,10 +24,14 @@ export default function VideoActions({ video, onToggleLike, onOpenComments }) {
   const router = useRouter();
   const { saved, toggleSave } = useSaveVideo(video);
   const { share, shareToast } = useShareVideo(video);
+  const requireLogin = useRequireLogin();
+  // Setelah login, tamu kembali ke video yang sedang ditonton.
+  const canInteract = (message) => requireLogin(message, videoHref(video.user, video.id));
 
   const goProfile = (e) => {
     e?.stopPropagation?.();
-    router.push(profileHref(video.user));
+    const href = profileHref(video.user);
+    if (requireLogin("Masuk untuk melihat profil ini.", href)) router.push(href);
   };
 
   return (
@@ -58,18 +63,18 @@ export default function VideoActions({ video, onToggleLike, onOpenComments }) {
         <ActionButton
           count={video.likes_count}
           label="Like"
-          onClick={onToggleLike}
+          onClick={() => canInteract("Masuk untuk menyukai video ini.") && onToggleLike()}
           icon={<LikeIcon liked={video.liked_by_me} />}
         />
         <ActionButton
           count={video.comments_count}
           label="Komentar"
-          onClick={onOpenComments}
+          onClick={() => canInteract("Masuk untuk melihat dan menulis komentar.") && onOpenComments()}
           icon={<MessageCircle className="w-7 h-7 text-white" />}
         />
         <ActionButton
           label="Bookmark"
-          onClick={toggleSave}
+          onClick={() => canInteract("Masuk untuk menyimpan video ini.") && toggleSave()}
           icon={
             <Bookmark
               className={`w-7 h-7 ${saved ? "fill-moki-ink text-moki-ink" : "text-white"}`}

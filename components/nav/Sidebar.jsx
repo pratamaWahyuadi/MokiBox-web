@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { Home, Compass, Plus, MessageCircle, User, LogOut, Radio, Settings } from "lucide-react";
+import { Home, Compass, Plus, MessageCircle, User, LogIn, LogOut, Radio, Settings } from "lucide-react";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { profileHref } from "@/lib/paths.js";
+import { saveReturnTo } from "@/lib/returnTo.js";
 import Logo from "@/components/common/Logo.jsx";
 import Avatar from "@/components/common/Avatar.jsx";
+import Button from "@/components/common/Button.jsx";
 import ThemeToggle from "@/components/common/ThemeToggle.jsx";
 
 /**
@@ -48,7 +50,7 @@ export default function Sidebar({ onDisabledClick }) {
 
       <nav className="flex-1">
         <ul className="flex flex-col gap-1">
-          {ITEMS.map((item) => {
+          {ITEMS.filter((item) => currentUserId || item.key !== "profile").map((item) => {
             const Icon = item.icon;
             const isProfile = item.key === "profile";
             const enabled = isProfile ? Boolean(profilePath) : item.enabled;
@@ -87,23 +89,36 @@ export default function Sidebar({ onDisabledClick }) {
       </nav>
 
       <div className="mt-auto border-t border-moki-line pt-3">
-        <div className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-moki-surface">
-          <Avatar size={36} src={me?.avatar_url} alt={me?.display_name || "User"} />
-          <div className="min-w-0 flex-1">
-            <div className="text-xs text-moki-mute">Signed in sebagai</div>
-            <div className="text-sm font-semibold truncate">
-              {me?.display_name || me?.username || currentUserId}
+        {currentUserId ? (
+          <div className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-moki-surface">
+            <Avatar size={36} src={me?.avatar_url} alt={me?.display_name || "User"} />
+            <div className="min-w-0 flex-1">
+              <div className="text-xs text-moki-mute">Signed in sebagai</div>
+              <div className="text-sm font-semibold truncate">
+                {me?.display_name || me?.username || currentUserId}
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-moki-mute hover:text-moki-text hover:bg-moki-bg"
+              aria-label="Logout"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-moki-mute hover:text-moki-text hover:bg-moki-bg"
-            aria-label="Logout"
+        ) : (
+          <Button
+            className="w-full"
+            onClick={() => {
+              saveReturnTo(`${pathname}${window.location.search}`);
+              router.push("/login");
+            }}
           >
-            <LogOut className="w-4 h-4" />
-          </button>
-        </div>
+            <LogIn className="w-4 h-4" />
+            Masuk
+          </Button>
+        )}
       </div>
     </aside>
   );
