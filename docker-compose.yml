@@ -14,6 +14,9 @@ services:
       # Host backend yang di-proxy oleh /api-proxy (server-side).
       # Default kode: api.mokibox.my.id — override di sini kalau pindah.
       - API_BACKEND_HOST=${API_BACKEND_HOST:-api.mokibox.my.id}
+      # Host akun R2 kita (<ACCOUNT_ID>.r2.cloudflarestorage.com); proxy video hanya
+      # meneruskan ke host ini. Kosong = semua akun R2 diterima.
+      - R2_HOST=${R2_HOST:-}
       # Dev-only (IP langsung saat DNS bermasalah) — kosongkan di prod.
       - DEV_API_IP=${DEV_API_IP:-}
     build:

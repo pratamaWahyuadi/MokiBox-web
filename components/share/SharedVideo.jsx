@@ -37,7 +37,7 @@ export default function SharedVideo({ video }) {
       return undefined;
     }
     let alive = true;
-    loadSession().then((ok) => {
+    loadSession().catch(() => false).then((ok) => {
       if (!alive) return;
       if (ok) router.replace(detailPath);
       else setIsGuest(true);

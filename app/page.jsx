@@ -17,9 +17,11 @@ export default function HomeEntry() {
   useEffect(() => {
     if (!hasHydrated) return undefined;
     let alive = true;
-    loadSession().then((ok) => {
-      if (alive) router.replace(ok ? "/home" : "/login");
-    });
+    loadSession()
+      .catch(() => true) // server terganggu: /home menampilkan tombol coba lagi
+      .then((ok) => {
+        if (alive) router.replace(ok ? "/home" : "/login");
+      });
     return () => {
       alive = false;
     };

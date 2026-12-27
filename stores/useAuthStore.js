@@ -5,12 +5,15 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import {
   loadTokens,
   clearTokens,
-  hasValidAccessToken,
-  refreshTokens,
   endSessionUrl,
 } from "@/lib/zitadel.js";
 import { getMe } from "@/lib/api.js";
 import { clearReturnTo } from "@/lib/returnTo.js";
+
+/** Gangguan sementara: tanpa status (offline), 429, atau 5xx. */
+function isTemporary(err) {
+  return !err?.status || err.status === 429 || err.status >= 500;
+}
 
 /**
  * Auth store — Zitadel OIDC (PKCE S256) via lib/zitadel.js.
@@ -24,7 +27,7 @@ import { clearReturnTo } from "@/lib/returnTo.js";
  */
 export const useAuthStore = create(
   persist(
-    (set) => ({
+    (set, get) => ({
       currentUserId: null,
       me: null,
       hasHydrated: false,
@@ -34,21 +37,16 @@ export const useAuthStore = create(
 
       /**
        * Dipanggil setelah token tersimpan (callback OIDC atau rehydrate).
-       * Fetch profil via API nyata; kalau gagal 401 -> auto-refresh sekali.
+       * request() di lib/api.js sudah me-refresh token saat 401. Sesi hanya
+       * dihapus kalau server memang menolaknya; saat gangguan sementara
+       * (offline, 429, 5xx) profil yang tersimpan tetap dipakai.
        * @returns {Promise<boolean>} true kalau session valid.
+       * @throws kalau server terganggu dan belum ada profil tersimpan.
        */
       loadSession: async () => {
         if (!loadTokens()?.access_token) {
           set({ currentUserId: null, me: null });
           return false;
-        }
-        if (!hasValidAccessToken()) {
-          const refreshed = await refreshTokens();
-          if (!refreshed) {
-            clearTokens();
-            set({ currentUserId: null, me: null });
-            return false;
-          }
         }
         try {
           const res = await getMe();
@@ -56,18 +54,9 @@ export const useAuthStore = create(
           set({ currentUserId: me?.id || null, me, authError: null });
           return Boolean(me?.id);
         } catch (err) {
-          if (err?.status === 401) {
-            const refreshed = await refreshTokens();
-            if (refreshed) {
-              try {
-                const res = await getMe();
-                const me = res?.data || null;
-                set({ currentUserId: me?.id || null, me, authError: null });
-                return Boolean(me?.id);
-              } catch {
-                /* fallthrough ke clear */
-              }
-            }
+          if (isTemporary(err)) {
+            if (get().currentUserId) return true;
+            throw err;
           }
           clearTokens();
           set({ currentUserId: null, me: null, authError: err?.message || "Session invalid" });

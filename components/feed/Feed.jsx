@@ -27,7 +27,6 @@ export default function Feed() {
   const containerRef = useRef(null);
   const itemRefs = useRef([]);
   const sentinelRef = useRef(null);
-  const lockUntilRef = useRef(0);
 
   const isMuted = usePlayerStore((s) => s.isMuted);
   const toggleMute = usePlayerStore((s) => s.toggleMute);
@@ -67,19 +66,18 @@ export default function Feed() {
     const container = containerRef.current;
     if (!container) return undefined;
 
+    // Tunggu scroll tenang sebentar supaya video yang cuma dilewati tidak ikut
+    // memuat playlist; video terakhir yang terlihat selalu yang diputar.
+    let settle;
     const onIntersect = (entries) => {
-      if (Date.now() < lockUntilRef.current) return;
       const visible = entries
-        .filter((e) => e.isIntersecting)
+        .filter((e) => e.intersectionRatio >= 0.5)
         .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
       if (visible.length > 0) {
         const idxAttr = visible[0].target.getAttribute("data-feed-index");
         const idx = idxAttr ? Number(idxAttr) : 0;
-        setActiveIndex((prev) => {
-          if (prev === idx) return prev;
-          lockUntilRef.current = Date.now() + 450;
-          return idx;
-        });
+        clearTimeout(settle);
+        settle = setTimeout(() => setActiveIndex(idx), 120);
       }
     };
 
@@ -92,7 +90,10 @@ export default function Feed() {
       if (el) observer.observe(el);
     });
 
-    return () => observer.disconnect();
+    return () => {
+      clearTimeout(settle);
+      observer.disconnect();
+    };
   }, [videos.length]);
 
   useEffect(() => {
